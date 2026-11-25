@@ -1,10 +1,10 @@
 import React from "react";
-import { AbsoluteFill, continueRender, delayRender, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Audio, continueRender, staticFile, delayRender, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { TransitionSeries, linearTiming } from "@remotion/transitions";
 import { fade } from "@remotion/transitions/fade";
 import { RadioTower } from "lucide-react";
 import { C, F, loadFonts } from "./theme";
-import { Approve, Detect, Investigate, Postmortem, Recover, Voice, Watching } from "./scenes";
+import { Approve, DETECT_DUR, VOICE_DUR, Detect, Investigate, Postmortem, Recover, Voice, Watching } from "./scenes";
 import { H, W, ease, ramp } from "./ui";
 
 export type Variant = "github" | "tweet";
@@ -18,9 +18,9 @@ type Step = {
 
 const STEPS: Step[] = [
   { Scene: Watching, caption: "It watches production", sub: "Checkout errors, every 5 seconds", dur: { github: 120, tweet: 0 } },
-  { Scene: Detect, caption: "When errors stay high, it declares the incident itself", sub: "and tells you out loud what it saw", dur: { github: 240, tweet: 180 } },
+  { Scene: Detect, caption: "When errors stay high, it declares the incident itself", sub: "and tells you out loud what it saw", dur: { github: DETECT_DUR, tweet: DETECT_DUR } },
   { Scene: Investigate, caption: "Four agents investigate in parallel", sub: "Logs, Changes, Metrics and Comms share one findings log", dur: { github: 330, tweet: 210 } },
-  { Scene: Voice, caption: "Ask any agent what it’s seeing", sub: "5 model votes must agree before the tower acts", dur: { github: 270, tweet: 210 } },
+  { Scene: Voice, caption: "Ask any agent what it’s seeing", sub: "5 model votes must agree before the tower acts", dur: { github: VOICE_DUR, tweet: VOICE_DUR } },
   { Scene: Approve, caption: "Risky actions wait for your approval", sub: "Rollbacks, restarts and status posts, with the evidence attached", dur: { github: 240, tweet: 180 } },
   { Scene: Recover, caption: "Then it watches the recovery", dur: { github: 180, tweet: 120 } },
   { Scene: Postmortem, caption: "And writes the postmortem for you", sub: "From the timeline, the findings and your approvals", dur: { github: 210, tweet: 120 } },
@@ -153,6 +153,18 @@ function Disclosure() {
   );
 }
 
+// Quiet background pad under everything, faded in and out.
+function Music() {
+  const { durationInFrames } = useVideoConfig();
+  return (
+    <Audio
+      src={staticFile("audio/pad.wav")}
+      loop
+      volume={(f) => 0.7 * interpolate(f, [0, 30, durationInFrames - 45, durationInFrames - 1], [0, 1, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}
+    />
+  );
+}
+
 export const Tour: React.FC<{ variant: Variant }> = ({ variant }) => {
   useFonts();
   const steps = STEPS.filter((s) => s.dur[variant] > 0);
@@ -176,6 +188,7 @@ export const Tour: React.FC<{ variant: Variant }> = ({ variant }) => {
           <Outro variant={variant} />
         </TransitionSeries.Sequence>
       </TransitionSeries>
+      <Music />
       <Disclosure />
     </AbsoluteFill>
   );

@@ -15,8 +15,7 @@ export const DEPLOY = {
 
 export const TITLE = "Checkout errors at 10% after deploy #482";
 
-export const ALERT =
-  "Heads up: checkout errors jumped to 9.6 percent at 16:46, 21 seconds after deploy 482 to payments-api by sam. I've started four investigators. Say “stand down” to cancel.";
+export const ALERT = "Heads up: checkout errors jumped to 10%, right after deploy #482 to payments-api. I've started four investigators.";
 
 export type Role = "Logs" | "Changes" | "Metrics" | "Comms";
 
@@ -37,8 +36,7 @@ export const FINDINGS: { role: Role; time: string; text: string; at: number }[] 
 ];
 
 export const VOICE_ASK = "Logs, what are you seeing?";
-export const VOICE_REPLY =
-  "Logs says payments-api is timing out waiting for database connections. The pool dropped from 50 to 5 right after deploy 482.";
+export const VOICE_REPLY = "payments-api is timing out waiting for database connections. The pool dropped from 50 to 5, right after deploy #482.";
 
 export const ROLLBACK = {
   summary: "Roll back deploy #482",

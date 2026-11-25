@@ -1,5 +1,6 @@
 import React from "react";
-import { interpolate, useCurrentFrame } from "remotion";
+import { Audio, Sequence, interpolate, staticFile, useCurrentFrame } from "remotion";
+import AUDIO from "./audio.json";
 import { Check, CheckCircle2, Sparkles, Waypoints } from "lucide-react";
 import { C, F } from "./theme";
 import {
@@ -47,19 +48,36 @@ export function Watching({ dur }: SceneProps) {
 }
 
 // ---------- 2. Detect and declare ----------
+// Frame timings for the spoken scenes come from the generated audio lengths.
+const sec = (s: number) => Math.ceil(s * 30);
+const D = { spike: 75, chime: 76, speak: 86 };
+export const DETECT_DUR = D.speak + sec(AUDIO.alert) + 24;
+const V = { ask: 8, askF: sec(AUDIO.ask) };
+const VOTES_AT = V.ask + V.askF + 6;
+const REPLY_AT = VOTES_AT + 24 + 8;
+export const VOICE_DUR = REPLY_AT + sec(AUDIO.reply) + 24;
+
+const Sfx = ({ at, src, volume = 1 }: { at: number; src: string; volume?: number }) => (
+  <Sequence from={Math.round(at)} layout="none">
+    <Audio src={staticFile(`audio/${src}.wav`)} volume={volume} />
+  </Sequence>
+);
+
 export function Detect({ dur }: SceneProps) {
   const f = useCurrentFrame();
-  const p = f / dur;
-  const spikeP = ramp(p, 0.05, 0.4);
+  const spikeP = ramp(f, 4, D.spike);
   const series = SERIES_SPIKE.slice(0, Math.max(SERIES_HEALTHY.length, Math.round(SERIES_HEALTHY.length + 3 * spikeP)));
-  const speak = ramp(p, 0.42, 0.92);
+  const speak = ramp(f, D.speak, D.speak + sec(AUDIO.alert) * 0.95);
+  const show = ramp(f, D.chime, D.chime + 10);
   return (
     <Win series={series} needsYou={0}>
+      <Sfx at={D.chime} src="chime" volume={0.8} />
+      <Sfx at={D.speak} src="alert" />
       <Panel style={{ alignItems: "center", justifyContent: "center" }}>
         <HealthCard series={SERIES_SPIKE} reveal={interpolate(spikeP, [0, 1], [(SERIES_HEALTHY.length - 1) / (SERIES_SPIKE.length - 1), 1])} />
       </Panel>
-      {speak > 0 && (
-        <div style={{ position: "absolute", right: 48, bottom: 44, opacity: ramp(p, 0.42, 0.47), transform: `translateY(${(1 - ease(ramp(p, 0.42, 0.5))) * 20}px)` }}>
+      {show > 0 && f < dur && (
+        <div style={{ position: "absolute", right: 48, bottom: 44, opacity: show, transform: `translateY(${(1 - ease(show)) * 20}px)` }}>
           <Bubble text={typed(ALERT, speak)} width={720} />
         </div>
       )}
@@ -98,6 +116,7 @@ export function Investigate({ dur }: SceneProps) {
   const statuses = AGENTS.map(() => "working" as const);
   return (
     <Win series={series}>
+      {FINDINGS.map((x, i) => <Sfx key={i} at={x.at * dur} src="pop" volume={0.8} />)}
       <Panel>
         <IncidentHeader tone="bad" label="Investigating" frame={f} />
         <div style={{ padding: 24, display: "flex", flex: 1, minHeight: 0 }}>
@@ -111,12 +130,21 @@ export function Investigate({ dur }: SceneProps) {
 // ---------- 4. Voice ----------
 export function Voice({ dur }: SceneProps) {
   const f = useCurrentFrame();
-  const p = f / dur;
-  const ask = typed(VOICE_ASK, ramp(p, 0.05, 0.3));
-  const votes = Math.floor(5 * ramp(p, 0.34, 0.5));
-  const reply = ramp(p, 0.55, 0.95);
+  // map the old fractional layout onto audio-driven frames
+  const p = f < VOTES_AT ? 0.33 * (f / VOTES_AT) : f < REPLY_AT ? 0.33 + 0.22 * ((f - VOTES_AT) / (REPLY_AT - VOTES_AT)) : 0.55 + 0.45 * ((f - REPLY_AT) / (dur - REPLY_AT));
+  const ask = typed(VOICE_ASK, ramp(f, V.ask, V.ask + V.askF * 0.9));
+  const votes = Math.floor(5 * ramp(f, VOTES_AT, VOTES_AT + 22));
+  const reply = ramp(f, REPLY_AT, REPLY_AT + sec(AUDIO.reply) * 0.95);
+  const sounds = (
+    <>
+      <Sfx at={V.ask} src="ask" />
+      {[0, 1, 2, 3, 4].map((i) => <Sfx key={i} at={VOTES_AT + 1 + i * 4.4} src="pop" volume={0.7} />)}
+      <Sfx at={REPLY_AT} src="reply" />
+    </>
+  );
   return (
     <Win series={SERIES_PEAK}>
+      {sounds}
       <Panel>
         <IncidentHeader tone="bad" label="Investigating" frame={f} />
         <div style={{ padding: 24, display: "flex", flex: 1, minHeight: 0, opacity: 0.45 }}>
@@ -165,6 +193,9 @@ export function Approve({ dur }: SceneProps) {
   const statuses = ["done", approved ? "done" : "waiting", "working", "done"] as const;
   return (
     <Win series={SERIES_PEAK} needsYou={approved ? 0 : 1}>
+      <Sfx at={0.06 * dur} src="chime" volume={0.4} />
+      <Sfx at={clickAt * dur} src="click" />
+      <Sfx at={0.68 * dur} src="success" volume={0.8} />
       <Panel>
         <IncidentHeader tone={approved ? "recovering" : "waiting"} label={approved ? "Fix applied, watching" : "Waiting for you"} frame={f} />
         <div style={{ padding: 24, display: "flex", flex: 1, minHeight: 0 }}>
@@ -200,12 +231,18 @@ export function Recover({ dur }: SceneProps) {
   const idx = Math.min(n - 1, Math.floor((n - 1) * reveal));
   const rate = SERIES_RECOVERY[idx]!;
   const healthy = rate < 1;
+  // the frame (as a fraction) where the series first drops back under 1% after the peak
+  const r0 = (SERIES_PEAK.length - 1) / (n - 1);
+  const firstOk = SERIES_RECOVERY.findIndex((v, i) => i >= SERIES_PEAK.length && v < 1);
+  const healthyAt = 0.05 + ((firstOk / (n - 1) - r0) / (1 - r0)) * 0.65;
   const clickAt = 0.82;
   const resolved = p > clickAt + 0.03;
   const cx = interpolate(p, [0.6, clickAt], [1100, 1494], { ...clamp, easing: ease });
   const cy = interpolate(p, [0.6, clickAt], [480, 58], { ...clamp, easing: ease });
   return (
     <Win series={SERIES_RECOVERY.slice(0, idx + 1)}>
+      <Sfx at={healthyAt * dur} src="success" />
+      <Sfx at={clickAt * dur} src="click" />
       <Panel>
         <IncidentHeader
           tone={resolved ? "good" : healthy ? "good" : "recovering"}

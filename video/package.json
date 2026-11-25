@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "record": "node scripts/record.mjs",
+    "audio": "node scripts/make-audio.mjs",
     "studio": "remotion studio src/index.ts",
     "render:github": "remotion render src/index.ts GithubTour out/control-tower-tour.mp4",
     "render:tweet": "remotion render src/index.ts TweetCut out/control-tower-tweet.mp4"
