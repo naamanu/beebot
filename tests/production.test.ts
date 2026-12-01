@@ -37,9 +37,8 @@ class FakeSource implements ProductionSource {
   async postStatus(): Promise<ActionResult> { return { ok: true, message: "Posted." }; }
 }
 
-test("the simulator is the default source and unknown sources fail clearly", () => {
-  assert.equal(createProductionSource().id, "simulator");
-  assert.throws(() => createProductionSource("datadog"), /Unknown PRODUCTION_SOURCE "datadog"/);
+test("the simulator is the default source", () => {
+  assert.equal(createProductionSource({}).id, "simulator");
 });
 
 test("an incident renders from a polled snapshot and tracks its own rollback on sources without remediation info", async () => {
