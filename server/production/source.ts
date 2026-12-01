@@ -41,7 +41,7 @@ export interface MetricInfo {
 export interface HealthSignal {
   service: string;
   metric: string;
-  label: string; // spoken and shown: "checkout errors"
+  label: string; // shown to the operator: "checkout errors"
   thresholdPct: number;
 }
 

@@ -44,7 +44,7 @@ export function HealthHome() {
                   ? `Can't reach ${watch.source?.label ?? "production"}: ${watch.error}. The tower keeps retrying.`
                   : bad
                     ? `${capitalize(watch?.healthLabel ?? "checkout errors")} are above normal. The tower is on it.`
-                    : `Watching ${watch?.healthLabel ?? "checkout errors"} on ${watch?.source?.label ?? "Shopfront"} every 5 seconds. The tower will speak up if something breaks.`}
+                    : `Watching ${watch?.healthLabel ?? "checkout errors"} on ${watch?.source?.label ?? "Shopfront"} every 5 seconds. Waggle will flag it if something breaks.`}
             </p>
           </div>
         </div>

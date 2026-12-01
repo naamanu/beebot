@@ -41,14 +41,13 @@ test("recovery needs the last few samples near baseline, not one dip", () => {
   assert.equal(isRecovered(incident([37, 0.6, 0.5, 0.4, 0.4])), true);
 });
 
-test("typed multi-part requests get a plan in auto mode; spoken ones never do", () => {
+test("multi-part requests get a plan in auto mode", () => {
   const multi = "Investigate the France dip, build a Q4 forecast per region, and write a one-page summary, then email it";
   assert.equal(looksMultiPart(multi), true);
   assert.equal(looksMultiPart("Add due dates to todos"), false);
   assert.equal(looksMultiPart("Two features: (1) priority field (2) stats module"), true);
-  assert.equal(shouldPlan("auto", multi, false), true);
-  assert.equal(shouldPlan("auto", multi, true), false);
-  assert.equal(shouldPlan("auto", "Add due dates to todos", false), false);
-  assert.equal(shouldPlan("on", "anything", true), true);
-  assert.equal(shouldPlan("off", multi, false), false);
+  assert.equal(shouldPlan("auto", multi), true);
+  assert.equal(shouldPlan("auto", "Add due dates to todos"), false);
+  assert.equal(shouldPlan("on", "anything"), true);
+  assert.equal(shouldPlan("off", multi), false);
 });

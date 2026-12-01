@@ -273,7 +273,7 @@ export class Agent {
           type: "preset",
           preset: "claude_code",
           append:
-            `You are agent ${this.id}, a general-purpose agent supervised live by a human operator who speaks instructions; ` +
+            `You are agent ${this.id}, a general-purpose agent supervised live by a human operator who sends instructions; ` +
             `messages starting with [Operator] are from them and take priority. Work only inside your current directory. ` +
             `Files the operator attached are in ./inputs. Put every deliverable in ./outputs: a report as outputs/report.md ` +
             `(lead with the answer), charts as PNG or SVG, tables as CSV. The operator sees ./outputs, not your scratch files. ` +
@@ -292,7 +292,7 @@ export class Agent {
         type: "preset",
         preset: "claude_code",
         append:
-          `You are agent ${this.id}, one of several coding agents supervised live by a human operator who speaks instructions. ` +
+          `You are agent ${this.id}, one of several coding agents supervised live by a human operator who sends instructions. ` +
           `Work only inside your current directory. Messages starting with [Operator] come from that human: follow them immediately, ` +
           `even if it means abandoning your current approach. Keep progress notes to one short sentence.` +
           this.opts.rules(),

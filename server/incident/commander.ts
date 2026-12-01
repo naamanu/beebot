@@ -36,7 +36,7 @@ export interface CommanderDeps {
 const capitalize = (s: string) => (s ? `${s[0]!.toUpperCase()}${s.slice(1)}` : s);
 
 // Owns the active incident from detection to postmortem: the watchtower,
-// declarations, evidence reviews and fix proposals, spoken briefings, Jamie
+// declarations, evidence reviews and fix proposals, briefings, Jamie
 // follow-ups and persistence.
 export class IncidentCommander {
   incident: Incident | null = null;
@@ -106,7 +106,7 @@ export class IncidentCommander {
     this.deps.spawnInvestigators(title);
     this.startTimer();
     this.deps.changed();
-    this.broadcast({ type: "speak", text: anomaly ? anomalyBriefing(anomaly) : `Incident declared: ${title}. Four investigators are on it.` });
+    this.broadcast({ type: "announce", text: anomaly ? anomalyBriefing(anomaly) : `Incident declared: ${title}. Four investigators are on it.` });
     this.deps.save();
   }
 
@@ -140,7 +140,7 @@ export class IncidentCommander {
       this.deps.changed();
       const stoodDown = /Stood down/.test(incident.timeline.at(-2)?.text ?? "");
       if (wasOpen && !stoodDown) {
-        this.broadcast({ type: "speak", text: closingBriefing(incident.view()) });
+        this.broadcast({ type: "announce", text: closingBriefing(incident.view()) });
         // The postmortem writes itself; a false alarm doesn't get one.
         void this.generatePostmortem().catch((err) => console.warn(`Postmortem failed: ${(err as Error).message}`));
       }
@@ -156,7 +156,7 @@ export class IncidentCommander {
     incident.log("status", "Stood down: called off by the commander", by);
     this.setStatus("resolved", by);
     this.watchtower.disarm();
-    this.broadcast({ type: "speak", text: "Standing down. I'll keep watching production." });
+    this.broadcast({ type: "announce", text: "Standing down. I'll keep watching production." });
   }
 
   // The session was reset: drop the incident and every proposal.
@@ -234,11 +234,11 @@ export class IncidentCommander {
     this.recoveryAnnouncedFor = view.id;
     const back = `${capitalize(this.production.health.label)} are back to normal`;
     incident.log("status", back, "tower");
-    this.broadcast({ type: "speak", text: `${back}. Say “resolve the incident” when you're ready to close it.` });
+    this.broadcast({ type: "announce", text: `${back}. Resolve the incident when you're ready to close it.` });
   }
 
-  // A spoken update during an incident, at most every 45 seconds and only
-  // when something changed. Approval prompts are spoken separately.
+  // A briefing during an incident, at most every 45 seconds and only
+  // when something changed. Approval prompts are announced separately.
   private maybeBrief(): void {
     const incident = this.incident;
     if (!incident || incident.status === "resolved") return;
@@ -251,7 +251,7 @@ export class IncidentCommander {
     }
     if (!b) return;
     this.lastBriefing = { at: Date.now(), state: b.state };
-    this.broadcast({ type: "speak", text: b.text });
+    this.broadcast({ type: "announce", text: b.text });
   }
 
   // --- Watching production ---
@@ -274,7 +274,7 @@ export class IncidentCommander {
   setWatching(on: boolean): void {
     this.watchtower.enabled = on;
     this.broadcast({ type: "watch", watch: this.watchtower.view() });
-    this.broadcast({ type: "speak", text: on ? "Watching production." : "I've stopped watching production." });
+    this.broadcast({ type: "announce", text: on ? "Watching production." : "I've stopped watching production." });
   }
 
   // The watchtower saw a sustained spike: act on it unless an incident is open.
@@ -383,9 +383,9 @@ export class IncidentCommander {
           action: { type: "rollback", deployId: decision.deployId! },
         };
         this.proposals = [proposal, ...this.openProposals()].slice(0, 5);
-        this.broadcast({ type: "speak", text: `The recorded findings support rolling back deploy ${decision.deployId}. ${decision.reason} Approve?` });
+        this.broadcast({ type: "announce", text: `The recorded findings support rolling back deploy ${decision.deployId}. ${decision.reason} Approve?` });
       } else {
-        this.broadcast({ type: "speak", text: `I don't have evidence for a rollback. ${decision.reason} Next: ${decision.missingEvidence.join("; ")}` });
+        this.broadcast({ type: "announce", text: `I don't have evidence for a rollback. ${decision.reason} Next: ${decision.missingEvidence.join("; ")}` });
       }
       this.deps.changed();
     });
@@ -395,7 +395,7 @@ export class IncidentCommander {
     const p = this.proposals.find((x) => x.status === "open" && (id === null || x.id === id));
     if (!p) return;
     if (p.action?.type === "rollback") {
-      // Recheck the evidence and target when a delayed voice approval arrives.
+      // Recheck the evidence and target when a delayed approval arrives.
       const current = this.incident;
       const deployId = p.action.deployId;
       const target = current?.deploys.find((d) => d.id === deployId);
@@ -414,7 +414,7 @@ export class IncidentCommander {
       this.deps.save();
       void current.rollback(deployId, "tower").then(
         (result) => this.broadcast(result.ok
-          ? { type: "speak", text: `Rolling back deploy ${deployId}. I'll tell you when errors are back to normal.` }
+          ? { type: "announce", text: `Rolling back deploy ${deployId}. I'll tell you when errors are back to normal.` }
           : { type: "notice", level: "error", text: `The rollback did not go through: ${result.message}` }),
         (err) => {
           current.log("action", `Rollback of #${deployId} failed: ${(err as Error).message}`, "tower");
@@ -426,7 +426,7 @@ export class IncidentCommander {
     p.status = "accepted";
     for (const item of p.items) this.deps.startFollowUp(item);
     this.deps.changed();
-    this.broadcast({ type: "speak", text: `Started ${p.items.length} follow-up task${p.items.length === 1 ? "" : "s"}.` });
+    this.broadcast({ type: "announce", text: `Started ${p.items.length} follow-up task${p.items.length === 1 ? "" : "s"}.` });
     this.deps.save();
   }
 
@@ -451,7 +451,7 @@ export class IncidentCommander {
     const proposal: Proposal = { id: randomUUID().slice(0, 8), source: "jamie", title: `Follow-ups from “${notes.title}”`, items, createdAt: Date.now(), status: "open" };
     this.proposals = [proposal, ...this.openProposals()].slice(0, 5);
     this.deps.changed();
-    this.broadcast({ type: "speak", text: `Jamie sent ${items.length} action item${items.length === 1 ? "" : "s"} from the review. Want agents on ${items.length === 1 ? "it" : "them"}? Say “start the follow-ups”.` });
+    this.broadcast({ type: "announce", text: `Jamie sent ${items.length} action item${items.length === 1 ? "" : "s"} from the review. Want agents on ${items.length === 1 ? "it" : "them"}? Accept the proposal to start them.` });
     this.deps.save();
     return items.length;
   }

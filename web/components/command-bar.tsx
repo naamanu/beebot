@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { motion, useReducedMotion } from "motion/react";
-import { ArrowUp, Volume2, Code2, FileText, Loader2, Mic, Paperclip, Siren, Sparkles, X } from "lucide-react";
+import { ArrowUp, Code2, FileText, Loader2, Megaphone, Paperclip, Siren, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import type { RoutePreview, Template, Upload } from "../../server/types.ts";
 import { Button } from "@/components/ui/button";
@@ -15,7 +14,7 @@ import { cn } from "@/lib/utils";
 const TEMPLATES: { id: Template; label: string; icon: React.ComponentType<{ className?: string }>; hint: string }[] = [
   { id: "general", label: "General", icon: Sparkles, hint: "Analysis, research, writing. Attach files; results land in outputs." },
   { id: "coding", label: "Code", icon: Code2, hint: "Changes to a repository, in its own git worktree." },
-  { id: "incident", label: "Incident", icon: Siren, hint: "Declare an incident: four investigators, spoken approvals, a postmortem." },
+  { id: "incident", label: "Incident", icon: Siren, hint: "Declare an incident: four investigators, approval gates, a postmortem." },
 ];
 
 export async function uploadFile(file: File): Promise<Upload> {
@@ -24,17 +23,13 @@ export async function uploadFile(file: File): Promise<Upload> {
   return res.json() as Promise<Upload>;
 }
 
-// The one place to start or steer work. Type, or hold Space to talk into it.
+// The one place to start or steer work.
 // simple: the incident commander's bar. No kinds of work or planning modes:
 // new work there is an incident; with one open, words go to its agents.
-export function CommandBar({ micOn, onToggleMic, simple = false }: { micOn: boolean; onToggleMic: () => void; simple?: boolean }) {
+export function CommandBar({ simple = false }: { simple?: boolean }) {
   const draft = useTower((s) => s.draft);
   const setDraft = useTower((s) => s.setDraft);
   const send = useTower((s) => s.send);
-  const interim = useTower((s) => s.interim);
-  const micStatus = useTower((s) => s.micStatus);
-  const micError = useTower((s) => s.micError);
-  const level = useTower((s) => s.levels.at(-1) ?? 0);
   const connected = useTower((s) => s.connected);
   const incident = useTower((s) => s.incident);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -42,8 +37,7 @@ export function CommandBar({ micOn, onToggleMic, simple = false }: { micOn: bool
   const task = useSelectedTask();
   const selectTask = useTower((s) => s.selectTask);
   const focused = useTower((s) => s.focused);
-  const reduceMotion = useReducedMotion();
-  const preview = usePreview(draft.text, draft.attachments.map((a) => a.name), micOn, task?.id ?? null, connected);
+  const preview = usePreview(draft.text, draft.attachments.map((a) => a.name), task?.id ?? null, connected);
 
   // ⌘K / Ctrl+K focuses the bar from anywhere.
   useEffect(() => {
@@ -82,7 +76,7 @@ export function CommandBar({ micOn, onToggleMic, simple = false }: { micOn: bool
       observer.disconnect();
       cancelAnimationFrame(frame);
     };
-  }, [draft.text, task?.id, micOn]);
+  }, [draft.text, task?.id]);
 
   const uploading = draft.attachments.some((a) => a.uploading);
   const canSend = connected && !uploading && (draft.text.trim().length > 0 || draft.attachments.length > 0);
@@ -95,7 +89,7 @@ export function CommandBar({ micOn, onToggleMic, simple = false }: { micOn: bool
       text,
       template: simple ? "incident" : draft.template,
       attachments: draft.attachments.map((a) => a.id),
-      plan: !simple && shouldPlan(draft.plan, text, false) && draft.template !== "incident",
+      plan: !simple && shouldPlan(draft.plan, text) && draft.template !== "incident",
       taskId: task?.id ?? null,
     });
     if (sent) setDraft({ text: "", attachments: [] });
@@ -109,11 +103,9 @@ export function CommandBar({ micOn, onToggleMic, simple = false }: { micOn: bool
       <div
         className={cn(
           "rounded-2xl bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-12px_rgba(0,0,0,0.12)] ring-1 ring-foreground/10 transition-shadow focus-within:ring-foreground/25",
-          micOn && "ring-2 ring-span-error/60",
         )}
       >
         <Confirmation />
-        {micError && <p role="alert" className="px-4 pt-3 text-sm text-span-error">{micError}</p>}
         {draft.attachments.length > 0 && (
           <div className="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto px-3 pt-3">
             {draft.attachments.map((a) => (
@@ -134,68 +126,38 @@ export function CommandBar({ micOn, onToggleMic, simple = false }: { micOn: bool
         )}
 
         <div className="flex items-end gap-2 p-2">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                onClick={onToggleMic}
-                disabled={!connected}
-                aria-label={micOn ? "Stop listening" : "Talk"}
-                className={cn("relative h-10 shrink-0 gap-2 rounded-xl px-4 text-[14px]", micOn && "bg-span-error text-white hover:bg-span-error/90")}
-              >
-                {micOn && (
-                  <motion.span
-                    aria-hidden
-                    className="absolute inset-0 rounded-xl ring-2 ring-span-error"
-                    animate={reduceMotion ? { scale: 1, opacity: 0.5 } : { scale: 1 + Math.min(level * 2, 0.3), opacity: 0.3 + Math.min(level * 3, 0.6) }}
-                    transition={{ duration: 0.08 }}
-                  />
-                )}
-                {micOn && micStatus === "connecting" ? <Loader2 className="animate-spin" /> : <Mic />}
-                {micOn ? "Listening" : "Talk"}
-                {!micOn && <Kbd className="bg-primary-foreground/15 text-primary-foreground">Space</Kbd>}
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Click to talk, or hold Space</TooltipContent>
-          </Tooltip>
-
-          {micOn ? (
-            <p className={cn("min-h-10 flex-1 py-1.5 font-heading text-xl leading-snug", interim ? "text-foreground" : "text-muted-foreground")} aria-live="polite">
-              {interim || (micStatus === "listening" ? "Listening… speak to your agents" : "Connecting to speech service…")}
-            </p>
-          ) : (
-            <textarea
-              id="task-command"
-              aria-label={task ? `Message task: ${task.title}` : "Describe a new task"}
-              data-command-input
-              ref={input}
-              rows={1}
-              value={draft.text}
-              onChange={(e) => setDraft({ text: e.target.value })}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  submit();
-                }
-                if (e.key === "Escape") input.current?.blur();
-              }}
-              onPaste={(e) => {
-                if (e.clipboardData.files.length) {
-                  e.preventDefault();
-                  addFiles(e.clipboardData.files);
-                }
-              }}
-              placeholder={
-                simple
-                  ? task
-                    ? "Talk to the investigators… e.g. “roll back 482” or “resolve the incident”"
-                    : "Tell the tower… e.g. “declare an incident: checkout is failing”"
-                  : task
-                    ? "Message this task…"
-                    : placeholder(draft.template, !!incident)
+          <textarea
+            id="task-command"
+            aria-label={task ? `Message task: ${task.title}` : "Describe a new task"}
+            data-command-input
+            ref={input}
+            rows={1}
+            value={draft.text}
+            onChange={(e) => setDraft({ text: e.target.value })}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                submit();
               }
-              className="min-h-9 min-w-0 flex-1 resize-none bg-transparent py-2 text-[15px] leading-snug outline-none placeholder:text-muted-foreground"
-            />
-          )}
+              if (e.key === "Escape") input.current?.blur();
+            }}
+            onPaste={(e) => {
+              if (e.clipboardData.files.length) {
+                e.preventDefault();
+                addFiles(e.clipboardData.files);
+              }
+            }}
+            placeholder={
+              simple
+                ? task
+                  ? "Message the investigators… e.g. “roll back 482” or “resolve the incident”"
+                  : "Tell Waggle… e.g. “declare an incident: checkout is failing”"
+                : task
+                  ? "Message this task…"
+                  : placeholder(draft.template, !!incident)
+            }
+            className="min-h-9 min-w-0 flex-1 resize-none bg-transparent py-2 text-[15px] leading-snug outline-none placeholder:text-muted-foreground"
+          />
 
           {!simple && (
             <>
@@ -227,7 +189,7 @@ export function CommandBar({ micOn, onToggleMic, simple = false }: { micOn: bool
         <div className="flex flex-wrap items-center gap-1.5 border-t border-border px-3 py-2">
           {simple ? (
             <>
-              <span className="text-[11px] text-muted-foreground">{task ? `To: ${task.title}` : "To: the tower"}</span>
+              <span className="text-[11px] text-muted-foreground">{task ? `To: ${task.title}` : "To: Waggle"}</span>
               <PreviewLine preview={preview} template="incident" hasFiles={false} incidentActive={!!incident} plan={false} />
             </>
           ) : task ? (
@@ -239,7 +201,7 @@ export function CommandBar({ micOn, onToggleMic, simple = false }: { micOn: bool
               <button onClick={() => selectTask(null)} className="rounded text-[11px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring">
                 start a new task instead
               </button>
-              <PreviewLine preview={preview} template={draft.template} hasFiles={draft.attachments.length > 0} incidentActive={!!incident} plan={shouldPlan(draft.plan, draft.text, false)} />
+              <PreviewLine preview={preview} template={draft.template} hasFiles={draft.attachments.length > 0} incidentActive={!!incident} plan={shouldPlan(draft.plan, draft.text)} />
             </>
           ) : (
             <>
@@ -277,15 +239,15 @@ export function CommandBar({ micOn, onToggleMic, simple = false }: { micOn: bool
                 </button>
               </TooltipTrigger>
               <TooltipContent className="max-w-72">
-                Auto: typed multi-part requests get a plan to approve first; short requests and anything you say start right away. Always / Never: override.
+                Auto: multi-part requests get a plan to approve first; short requests start right away. Always / Never: override.
               </TooltipContent>
             </Tooltip>
           )}
-          <PreviewLine preview={preview} template={draft.template} hasFiles={draft.attachments.length > 0} incidentActive={!!incident} plan={shouldPlan(draft.plan, draft.text, false)} />
+          <PreviewLine preview={preview} template={draft.template} hasFiles={draft.attachments.length > 0} incidentActive={!!incident} plan={shouldPlan(draft.plan, draft.text)} />
             </>
           )}
           <span className="ml-auto hidden items-center gap-1 text-[11px] text-muted-foreground md:flex">
-            <Kbd>Space</Kbd> talk · <Kbd>⌘K</Kbd> focus · <Kbd>⏎</Kbd> send
+            <Kbd>⌘K</Kbd> focus · <Kbd>⏎</Kbd> send
           </span>
         </div>
       </div>
@@ -314,11 +276,11 @@ function placeholder(template: Template, incidentActive: boolean): string {
 }
 
 // One cheap router vote after you pause typing: where will this go?
-function usePreview(text: string, attachments: string[], micOn: boolean, taskId: string | null, connected: boolean) {
+function usePreview(text: string, attachments: string[], taskId: string | null, connected: boolean) {
   const [preview, setPreview] = useState<{ key: string; value: RoutePreview | "loading" } | null>(null);
   const key = JSON.stringify([text.trim(), attachments, taskId]);
   useEffect(() => {
-    if (!connected || micOn || text.trim().length < 4) {
+    if (!connected || text.trim().length < 4) {
       setPreview(null);
       return;
     }
@@ -346,8 +308,8 @@ function usePreview(text: string, attachments: string[], micOn: boolean, taskId:
       ctrl.abort();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, micOn, connected]);
-  return connected && !micOn && preview?.key === key ? preview.value : null;
+  }, [key, connected]);
+  return connected && preview?.key === key ? preview.value : null;
 }
 
 function PreviewLine({
@@ -390,15 +352,15 @@ function describe(p: RoutePreview, template: Template, hasFiles: boolean, incide
 // decisions column. Shows the question when the router asks back.
 function Confirmation() {
   const latest = useTower((s) => s.feed[0]);
-  const spoken = useTower((s) => s.lastSpoken);
+  const announced = useTower((s) => s.lastAnnouncement);
   const agents = useTower((s) => s.agents);
   const now = useNowTick(1000);
-  // What the tower said on its own (briefings, detections) shows here too.
-  if (spoken && now - spoken.at < 12_000 && (!latest || spoken.at > latest.at)) {
+  // What Waggle said on its own (briefings, detections) shows here too.
+  if (announced && now - announced.at < 12_000 && (!latest || announced.at > latest.at)) {
     return (
       <div className="flex items-start gap-2 border-b border-border bg-span-workflow/5 px-4 py-2 text-[13px]" role="status">
-        <Volume2 className="mt-0.5 size-3.5 shrink-0 text-span-workflow" />
-        <span><span className="font-medium">Tower:</span> {spoken.text}</span>
+        <Megaphone className="mt-0.5 size-3.5 shrink-0 text-span-workflow" />
+        <span><span className="font-medium">Waggle:</span> {announced.text}</span>
       </div>
     );
   }
@@ -425,7 +387,7 @@ function Confirmation() {
       ) : v.action === "clarify" ? (
         <span className="font-medium text-span-http">{latest.question ?? "Which agent did you mean?"}</span>
       ) : v.action === "ignored" ? (
-        <span>Heard “{latest.utterance.slice(0, 60)}”, not an instruction, so nothing was sent.</span>
+        <span>“{latest.utterance.slice(0, 60)}” isn’t an instruction, so nothing was sent.</span>
       ) : (
         <span>
           <span className="text-foreground">→ {v.intent === "incident" ? "incident" : v.target === "plan" ? "the plan" : v.intent === "assign" && v.target === "new" ? "new task" : who(v.target)}</span> · {v.intent === "incident" ? (v.incidentAction === "declare" ? "declare" : `mark ${v.incidentAction}`) : v.intent}

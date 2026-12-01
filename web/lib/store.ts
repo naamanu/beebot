@@ -5,7 +5,7 @@ import { shouldPlan, type PlanMode } from "./plan-mode.ts";
 export { shouldPlan, type PlanMode };
 import { buildTasks } from "../../server/tasks.ts";
 import { navigate } from "../hooks/use-route.ts";
-import type { AgentView, ClientMsg, IncidentView, MicStatus, MissionView, Proposal, RouteVerdict, ServerMsg, Template, Upload, WatchView } from "../../server/types.ts";
+import type { AgentView, ClientMsg, IncidentView, MissionView, Proposal, RouteVerdict, ServerMsg, Template, Upload, WatchView } from "../../server/types.ts";
 
 export interface FeedItem {
   id: number;
@@ -20,7 +20,7 @@ export interface Draft {
   text: string;
   template: Template;
   attachments: (Upload & { uploading?: boolean })[];
-  plan: PlanMode; // auto: plan typed multi-part requests; voice starts right away
+  plan: PlanMode; // auto: plan multi-part requests, start short ones right away
 }
 
 interface TowerState {
@@ -31,7 +31,7 @@ interface TowerState {
   incident: IncidentView | null;
   watch: WatchView | null; // production, as the watchtower sees it
   proposals: Proposal[]; // work the tower suggests
-  lastSpoken: { text: string; at: number } | null; // what the tower last said aloud
+  lastAnnouncement: { text: string; at: number } | null; // what Waggle last told the operator
   labs: boolean; // General and Code tasks: off by default, the product is the incident commander
   setLabs: (on: boolean) => void;
   showIncident: boolean; // the incident page instead of the health home
@@ -40,11 +40,7 @@ interface TowerState {
   selectedTaskId: string | null; // null: the command bar starts a new task
   selectTask: (id: string | null) => void;
   lastSentAt: number; // to auto-select the task an instruction creates
-  interim: string;
-  micStatus: MicStatus;
-  micError: string | null;
   feed: FeedItem[];
-  levels: number[]; // recent mic levels, newest last
   steeredAt: Record<string, number>;
   focused: string | null; // agent opened full-screen
   focusedOutput: string | null;
@@ -52,16 +48,12 @@ interface TowerState {
   setDraft: (patch: Partial<Draft>) => void;
   setFocus: (id: string | null, output?: string) => void;
   send: (msg: ClientMsg) => boolean;
-  syncCommandContext: () => boolean;
-  sendAudio: (pcm: ArrayBuffer) => void;
-  pushLevel: (level: number) => void;
-  clearLevels: () => void;
 }
 
 let socket: WebSocket | null = null;
 let nextFeedId = 0;
 // Verdicts are broadcast, but opening an inspector belongs to the tab that
-// submitted the command (or received its final microphone transcript).
+// submitted the command.
 const pendingUtterances = new Set<string>();
 
 function rememberUtterance(text: string): void {
@@ -77,7 +69,7 @@ export const useTower = create<TowerState>()((set, get) => ({
   incident: null,
   watch: null,
   proposals: [],
-  lastSpoken: null,
+  lastAnnouncement: null,
   labs: readLabs(),
   setLabs: (on) => {
     try {
@@ -94,32 +86,22 @@ export const useTower = create<TowerState>()((set, get) => ({
   selectTask: (id) => {
     set({ selectedTaskId: id, focused: null, focusedOutput: null });
     get().send({ type: "focus", id: null });
-    get().send({ type: "select_task", id });
-    get().syncCommandContext();
   },
   lastSentAt: 0,
-  interim: "",
-  micStatus: "stopped",
-  micError: null,
   feed: [],
-  levels: [],
   steeredAt: {},
   focused: null,
   focusedOutput: null,
   draft: { text: "", template: "general", attachments: [], plan: "auto" },
   setDraft: (patch) => {
     set({ draft: { ...get().draft, ...patch } });
-    get().syncCommandContext();
   },
   setFocus: (id, output) => {
     const { agents, missions, incident, selectedTaskId } = get();
     if (id && !agents.some((agent) => agent.id === id)) return;
     const task = id ? buildTasks(agents, missions, incident).find((task) => task.agentIds.includes(id)) : undefined;
-    const taskChanged = task && task.id !== selectedTaskId;
-    set({ focused: id, focusedOutput: output ?? null, ...(task ? { selectedTaskId: task.id } : {}) });
-    if (taskChanged) get().send({ type: "select_task", id: task.id });
+    set({ focused: id, focusedOutput: output ?? null, ...(task && task.id !== selectedTaskId ? { selectedTaskId: task.id } : {}) });
     get().send({ type: "focus", id });
-    if (taskChanged) get().syncCommandContext();
   },
   send: (msg) => {
     if (socket?.readyState !== WebSocket.OPEN) return false;
@@ -128,25 +110,6 @@ export const useTower = create<TowerState>()((set, get) => ({
     if (msg.type === "say" && !msg.taskId) set({ lastSentAt: Date.now() });
     return true;
   },
-  syncCommandContext: () => {
-    const { draft, selectedTaskId, send } = get();
-    return send({
-      type: "command_context",
-      context: {
-        template: draft.template,
-        attachments: draft.attachments.filter((file) => !file.uploading).map((file) => file.id),
-        // Voice turns use this context: in auto mode, spoken work starts right away.
-        plan: shouldPlan(draft.plan, "", true) && draft.template !== "incident",
-        taskId: selectedTaskId,
-        uploading: draft.attachments.some((file) => file.uploading),
-      },
-    });
-  },
-  sendAudio: (pcm) => {
-    if (socket?.readyState === WebSocket.OPEN) socket.send(pcm);
-  },
-  pushLevel: (level) => set({ levels: [...get().levels.slice(-31), level] }),
-  clearLevels: () => set({ levels: [] }),
 }));
 
 function handle(m: ServerMsg): void {
@@ -168,7 +131,6 @@ function handle(m: ServerMsg): void {
           : // Restored history: at 0, so it never shows as a fresh confirmation.
             m.decisions.map((d) => ({ id: ++nextFeedId, at: 0, utterance: d.verdict.utterance, verdict: d.verdict, question: d.question })),
       }));
-      useTower.getState().syncCommandContext();
       break;
     case "agent_event":
       set((s) => ({
@@ -177,14 +139,6 @@ function handle(m: ServerMsg): void {
         ),
         steeredAt: m.event.kind === "steer" ? { ...s.steeredAt, [m.id]: Date.now() } : s.steeredAt,
       }));
-      break;
-    case "transcript":
-      set({ interim: m.final ? "" : m.text });
-      if (m.final && m.text.trim()) rememberUtterance(m.text);
-      break;
-    case "mic_state":
-      set({ micStatus: m.status, micError: m.status === "error" ? m.error ?? "Voice connection failed. Try again." : m.status === "connecting" || m.status === "listening" ? null : useTower.getState().micError, ...(m.status === "error" || m.status === "stopped" ? { interim: "", levels: [] } : {}) });
-      if (m.status === "error") toast.error(m.error ?? "Voice connection failed. Try again.");
       break;
     case "routing":
       set((s) => ({ feed: [{ id: ++nextFeedId, at: Date.now(), utterance: m.utterance }, ...s.feed].slice(0, 30) }));
@@ -207,13 +161,12 @@ function handle(m: ServerMsg): void {
         }
       }
       break;
-    case "speak":
+    case "announce":
       set((s) => ({
-        lastSpoken: { text: m.text, at: Date.now() },
+        lastAnnouncement: { text: m.text, at: Date.now() },
         // Only a clarifying question belongs to the decision that asked it.
         feed: s.feed[0]?.verdict?.action === "clarify" && !s.feed[0].question ? [{ ...s.feed[0], question: m.text }, ...s.feed.slice(1)] : s.feed,
       }));
-      speak(m.text);
       break;
     case "watch":
       set({ watch: m.watch });
@@ -240,7 +193,7 @@ export function connectTower(): () => void {
   const abort = new AbortController();
   const retryConnection = () => {
     pendingUtterances.clear();
-    useTower.setState({ connected: false, connectionStatus: hasConnected ? "reconnecting" : "connecting", micStatus: "stopped", interim: "", levels: [] });
+    useTower.setState({ connected: false, connectionStatus: hasConnected ? "reconnecting" : "connecting" });
     if (!closed) retry = setTimeout(() => void open(), 1000);
   };
   const open = async () => {
@@ -253,16 +206,13 @@ export function connectTower(): () => void {
     }
     if (closed) return;
     const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
-    ws.binaryType = "arraybuffer";
     socket = ws;
     ownedSocket = ws;
     ws.onopen = () => {
       hasConnected = true;
       useTower.setState({ connected: true, connectionStatus: "connected" });
-      const { focused, selectedTaskId } = useTower.getState();
+      const { focused } = useTower.getState();
       if (focused) ws.send(JSON.stringify({ type: "focus", id: focused }));
-      if (selectedTaskId) ws.send(JSON.stringify({ type: "select_task", id: selectedTaskId }));
-      useTower.getState().syncCommandContext();
     };
     ws.onclose = () => {
       if (!closed) retryConnection();
@@ -278,12 +228,6 @@ export function connectTower(): () => void {
     ownedSocket?.close();
     if (socket === ownedSocket) socket = null;
   };
-}
-
-function speak(text: string): void {
-  if (!("speechSynthesis" in window)) return;
-  speechSynthesis.cancel();
-  speechSynthesis.speak(new SpeechSynthesisUtterance(text));
 }
 
 // Dev-only handle for poking at UI states from the console.

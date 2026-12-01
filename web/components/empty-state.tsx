@@ -22,7 +22,7 @@ const KINDS: { template: Template; title: string; icon: React.ComponentType<{ cl
     template: "incident",
     title: "Incident",
     icon: Siren,
-    blurb: "Four investigators on a simulated outage, spoken approvals, a postmortem.",
+    blurb: "Four investigators on a simulated outage, approval gates, a postmortem.",
     examples: ["Checkout is failing"],
   },
 ];

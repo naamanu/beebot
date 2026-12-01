@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { test } from "node:test";
-import WebSocket, { WebSocketServer } from "ws";
+import WebSocket from "ws";
 import { writeJsonAtomic } from "../server/persistence.ts";
 import type { MissionView, ServerMsg } from "../server/types.ts";
 
@@ -52,29 +52,13 @@ test("local server protects controls, restores task-owned data and discards work
     }
     heldPlans.push(res);
   });
-  const speech = new WebSocketServer({ noServer: true });
-  let rejectSpeech = true;
-  const speechAudio: Buffer[] = [];
-  provider.on("upgrade", (req, socket, head) => {
-    if (rejectSpeech) { socket.end("HTTP/1.1 401 Unauthorized\r\nX-Error-Message: Test rejection\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"); return; }
-    speech.handleUpgrade(req, socket, head, (client) => {
-      client.on("message", (raw, binary) => {
-        if (binary) speechAudio.push(Buffer.from(raw as Buffer));
-        else if (JSON.parse(raw.toString()).type === "flush_request") {
-          client.send(JSON.stringify({ type: "turn_start" }));
-          client.send(JSON.stringify({ type: "turn_end_candidate", text: "Prepare a voice report" }));
-          client.send(JSON.stringify({ type: "turn_end" }));
-        }
-      });
-    });
-  });
   provider.listen(0, "127.0.0.1");
   await once(provider, "listening");
   const providerAddress = provider.address();
   assert.ok(providerAddress && typeof providerAddress === "object");
   const child = spawn(process.execPath, ["--import", "tsx", resolve("server/index.ts")], {
     cwd: resolve("."),
-    env: { ...process.env, PORT: "0", CONTROL_TOWER_DATA_DIR: data, CONTROL_TOWER_WORK_DIR: root, ANTHROPIC_API_KEY: "test-placeholder", ANTHROPIC_BASE_URL: `http://127.0.0.1:${providerAddress.port}`, RESON8_API_KEY: "test-speech-key", RESON8_TURNS_URL: `ws://127.0.0.1:${providerAddress.port}/turns`, JAMIE_API_KEY: "" },
+    env: { ...process.env, PORT: "0", CONTROL_TOWER_DATA_DIR: data, CONTROL_TOWER_WORK_DIR: root, ANTHROPIC_API_KEY: "test-placeholder", ANTHROPIC_BASE_URL: `http://127.0.0.1:${providerAddress.port}`, JAMIE_API_KEY: "" },
     stdio: ["ignore", "pipe", "pipe"],
   });
   let logs = "";
@@ -87,8 +71,6 @@ test("local server protects controls, restores task-owned data and discards work
       child.kill("SIGTERM");
       await once(child, "exit");
     }
-    for (const client of speech.clients) client.terminate();
-    speech.close();
     provider.closeAllConnections();
     await new Promise<void>((done) => provider.close(() => done()));
     rmSync(root, { recursive: true, force: true });
@@ -172,28 +154,6 @@ test("local server protects controls, restores task-owned data and discards work
     assert.equal((await api("/api/preview", { method: "POST", body: "{" })).status, 400);
     assert.equal((await api("/api/preview", { method: "POST", body: JSON.stringify({ text: "x".repeat(1024 * 1024 + 1) }) })).status, 413);
     assert.equal((await api("/api/runs")).status, 200);
-  });
-
-  await t.test("speech failure is visible and a retry relays audio with the selected planning context", async () => {
-    send({ type: "mic", on: true });
-    send({ type: "mic", on: false });
-    const failure = await waitFor(() => messages.find((message) => message.type === "mic_state" && message.status === "error"), "speech connection failure");
-    assert.match(failure.type === "mic_state" ? failure.error! : "", /401.*Test rejection/);
-    rejectSpeech = false;
-    send({ type: "command_context", context: { template: "general", plan: true, attachments: [], taskId: null, uploading: false } });
-    send({ type: "mic", on: true });
-    await waitFor(() => messages.find((message) => message.type === "mic_state" && message.status === "listening"), "speech retry");
-    const pcm = Buffer.from([1, 2, 3, 4]);
-    ws!.send(pcm);
-    send({ type: "mic", on: false });
-    await waitFor(() => heldPlans.length ? true : undefined, "voice planner request");
-    assert.deepEqual(speechAudio, [pcm]);
-    assert.equal(latestState()!.missions[0]!.template, "general");
-    assert.equal(latestState()!.missions[0]!.quick, false);
-    assert.equal(latestState()!.agents.length, 0);
-    send({ type: "reset" });
-    await waitFor(() => latestState()?.tasks.length === 0 ? true : undefined, "reset after speech test");
-    heldPlans.length = 0;
   });
 
   await t.test("reset aborts planning and cannot restore a late plan", async () => {

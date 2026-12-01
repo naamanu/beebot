@@ -17,10 +17,8 @@ import { Mission, fallbackTitle, type SpawnRequest } from "./missions/mission.ts
 import { shortTitle } from "./missions/title.ts";
 import { recoverAgent, recoverMission } from "./missions/recovery.ts";
 import { buildTasks } from "./tasks.ts";
-import { OperatorInput } from "./operator.ts";
 import { writeJsonAtomic } from "./persistence.ts";
 import { clientMessageSchema, HttpError, parseJson, previewSchema } from "./protocol.ts";
-import { Reson8Turns } from "./reson8.ts";
 import { Router, clarifyingQuestion } from "./router.ts";
 import { RuleBook } from "./rules.ts";
 import { Telemetry } from "./telemetry.ts";
@@ -348,7 +346,7 @@ function createMission(request: string, template: "general" | "coding", files: A
         broadcast(state());
         save();
       },
-      speak: (text) => { if (!signal.aborted) broadcast({ type: "speak", text }); },
+      announce: (text) => { if (!signal.aborted) broadcast({ type: "announce", text }); },
     },
   );
   missions = [mission, ...missions];
@@ -410,10 +408,10 @@ function cancelStart(id: string): void {
 function onApproval(agent: Agent, approval: Approval | null): void {
   if (approval) {
     commander.incident?.log("approval", `Requested: ${approval.summary}`, agentLabel(agent));
-    // Keep the spoken prompt short: the full text is on screen.
-    const spoken = approval.tool === "post_status_update" ? "post a status page update" : approval.summary.toLowerCase();
+    // Keep the prompt short: the full text is on the approval card.
+    const action = approval.tool === "post_status_update" ? "post a status page update" : approval.summary.toLowerCase();
     const who = agent.view().role ? `${agent.view().role}, agent ${agent.id},` : `Agent ${agent.id}`;
-    broadcast({ type: "speak", text: `${who} wants to ${spoken}. Approve?` });
+    broadcast({ type: "announce", text: `${who} wants to ${action}. Approve?` });
   }
   broadcast(state());
 }
@@ -472,7 +470,7 @@ async function routeAndApply(utterance: string, focused: string | null, opts: He
     pendingClarification = { utterance: pendingClarification?.utterance ?? utterance, question };
     remember({ verdict, question });
     broadcast({ type: "verdict", verdict });
-    broadcast({ type: "speak", text: question });
+    broadcast({ type: "announce", text: question });
     return;
   }
 
@@ -493,8 +491,8 @@ async function apply(v: RouteVerdict, opts: HearOptions, signal: AbortSignal): P
   const scoped = task ? agents.filter((a) => task.agentIds.includes(a.id)) : agents;
   if (v.intent === "incident") {
     if (v.incidentAction === "declare") commander.declare(v.instruction || "Production incident");
-    else if (v.incidentAction === "stand_down") commander.standDown("commander (voice)");
-    else if (v.incidentAction !== "none") commander.setStatus(v.incidentAction, "commander (voice)");
+    else if (v.incidentAction === "stand_down") commander.standDown("commander");
+    else if (v.incidentAction !== "none") commander.setStatus(v.incidentAction, "commander");
     return;
   }
   // An answer to work the tower suggested.
@@ -511,13 +509,13 @@ async function apply(v: RouteVerdict, opts: HearOptions, signal: AbortSignal): P
     else decidePlan(missionId, "revise", v.instruction || v.utterance);
     return;
   }
-  // A question about the work: answer out loud, leave the agents alone.
+  // A question about the work: answer it, leave the agents alone.
   if (v.intent === "report") {
     // No single agent named (or "new"/"none"): report on everyone in view.
     const named = scoped.filter((a) => a.id === v.target);
     const asked = named.length ? named : scoped;
     const text = await router.report(v.utterance, asked.map((a) => a.view()), signal);
-    if (!signal.aborted) broadcast({ type: "speak", text });
+    if (!signal.aborted) broadcast({ type: "announce", text });
     return;
   }
   commander.incident?.log("instruction", `“${v.utterance}” → ${v.intent} ${v.target === "all" ? "all agents" : `agent ${v.target}`}`, "commander");
@@ -526,7 +524,7 @@ async function apply(v: RouteVerdict, opts: HearOptions, signal: AbortSignal): P
   if ((v.intent === "approve" || v.intent === "stop") && waiting.length) {
     for (const a of waiting) {
       a.traceRouter(v);
-      decideApproval(a, v.intent === "approve" ? "approve" : "deny", "commander (voice)", v.intent === "stop" ? v.instruction : undefined);
+      decideApproval(a, v.intent === "approve" ? "approve" : "deny", "commander", v.intent === "stop" ? v.instruction : undefined);
     }
     broadcast(state());
     return;
@@ -576,25 +574,6 @@ async function apply(v: RouteVerdict, opts: HearOptions, signal: AbortSignal): P
   }
   broadcast(state());
   save();
-}
-
-// Words worth biasing the speech model toward.
-function phrases(): string[] {
-  const numbers = ["one", "two", "three", "four", "five", "six", "seven", "eight"].slice(0, Math.max(agents.length, 4));
-  return [
-    ...numbers.map((n) => `agent ${n}`),
-    "all agents",
-    "new agent",
-    "new task",
-    "stop",
-    "ship it",
-    "from now on",
-    "declare an incident",
-    "roll back",
-    "approve",
-    "mitigated",
-    "resolved",
-  ];
 }
 
 const RUN_STATUSES = new Set<RunStatus>(["running", "success", "error", "stopped", "interrupted"]);
@@ -658,17 +637,11 @@ const wss = new WebSocketServer({
 
 wss.on("connection", (ws) => {
   clients.add(ws);
-  let mic: Reson8Turns | null = null;
-  const drainingMics = new Set<Reson8Turns>();
-  const operator = new OperatorInput();
+  let focused: string | null = null; // the agent this tab has open
   const send = (m: ServerMsg) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(m)); };
   send(state());
 
-  ws.on("message", (data, isBinary) => {
-    if (isBinary) {
-      mic?.send(data as Buffer);
-      return;
-    }
+  ws.on("message", (data) => {
     try {
     const msg = clientMessageSchema.parse(parseJson(data.toString()));
     switch (msg.type) {
@@ -681,61 +654,10 @@ wss.on("connection", (ws) => {
         break;
       case "say":
         if (msg.text.trim())
-          hear(msg.text.trim(), operator.focused, { template: msg.template, files: resolveUploads(msg.attachments), plan: msg.plan, taskId: msg.taskId });
-        break;
-      case "command_context":
-        operator.context = msg.context;
-        break;
-      case "mic":
-        if (msg.on && !mic) {
-          const key = process.env.RESON8_API_KEY;
-          if (!key) {
-            send({ type: "mic_state", status: "error", error: "Voice is unavailable: RESON8_API_KEY is not set in .env." });
-            break;
-          }
-          send({ type: "mic_state", status: "connecting" });
-          let signal = session.signal;
-          const captureTurn = () => { operator.beginVoiceTurn(); return operator.endVoiceTurn(); };
-          let turn = captureTurn();
-          const current = new Reson8Turns(key, phrases(), {
-            onReady: () => { if (mic === current) send({ type: "mic_state", status: "listening" }); },
-            onClose: () => {
-              drainingMics.delete(current);
-              if (mic !== current) return;
-              mic = null;
-              send({ type: "mic_state", status: "stopped" });
-            },
-            onTurnStart: () => { signal = session.signal; turn = captureTurn(); },
-            onInterim: (text) => { if (!signal.aborted) send({ type: "transcript", text, final: false }); },
-            onTurn: (text) => {
-              if (signal.aborted || ws.readyState !== ws.OPEN) return;
-              send({ type: "transcript", text, final: true });
-              if (turn.context.uploading) {
-                send({ type: "notice", level: "error", text: "Wait for the file uploads to finish, then repeat the instruction." });
-                return;
-              }
-              hear(text, turn.focused, { template: turn.context.template, plan: turn.context.plan, taskId: turn.context.taskId, files: resolveUploads(turn.context.attachments) });
-            },
-            onError: (error) => {
-              drainingMics.delete(current);
-              if (mic && mic !== current) return;
-              mic = null;
-              send({ type: "mic_state", status: "error", error });
-            },
-          }, process.env.RESON8_TURNS_URL);
-          mic = current;
-        } else if (!msg.on && mic) {
-          drainingMics.add(mic);
-          mic.close();
-          mic = null;
-          send({ type: "mic_state", status: "stopped" });
-        }
+          hear(msg.text.trim(), focused, { template: msg.template, files: resolveUploads(msg.attachments), plan: msg.plan, taskId: msg.taskId });
         break;
       case "focus":
-        operator.focused = msg.id;
-        break;
-      case "select_task":
-        operator.context.taskId = msg.id;
+        focused = msg.id;
         break;
       case "direct": {
         // Typed straight into an open agent: no routing needed.
@@ -806,17 +728,8 @@ wss.on("connection", (ws) => {
     }
   });
 
-  const abortMics = () => {
-    mic?.abort();
-    mic = null;
-    for (const current of drainingMics) current.abort();
-    drainingMics.clear();
-  };
-  ws.on("error", abortMics);
-
   ws.on("close", () => {
     clients.delete(ws);
-    abortMics();
   });
 });
 
@@ -960,7 +873,6 @@ http.listen(PORT, "127.0.0.1", () => {
   const address = http.address();
   console.log(`Control Tower server on 127.0.0.1:${typeof address === "object" ? address?.port : PORT}  (agents: ${AGENT_MODEL}, router: ${ROUTER_MODEL} × ${ROUTER_VOTES} votes, production: ${production.label})`);
   if (!process.env.ANTHROPIC_API_KEY) console.warn("⚠ ANTHROPIC_API_KEY is not set in .env");
-  if (!process.env.RESON8_API_KEY) console.warn("⚠ RESON8_API_KEY is not set in .env (typed input still works)");
 });
 
 // Save before exiting so a restart picks up exactly where we left off.

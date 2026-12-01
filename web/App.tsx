@@ -16,14 +16,12 @@ import { TopBar } from "@/components/top-bar";
 import { ProposalBanner } from "@/components/proposal-banner";
 import { HealthHome } from "@/components/home/health-home";
 import { IncidentPage } from "@/components/incident/incident-page";
-import { useMic } from "@/hooks/use-mic";
 import { useRoute } from "@/hooks/use-route";
 import { useAutoSelectNewTasks, useTasks } from "@/hooks/use-tasks";
 import { queryClient } from "@/lib/api";
 import { connectTower, useTower } from "@/lib/store";
 
 export function App() {
-  const mic = useMic();
   const route = useRoute();
   const labs = useTower((s) => s.labs);
   useEffect(() => connectTower(), []);
@@ -35,9 +33,9 @@ export function App() {
           <TopBar />
           <ConnectionNotice />
           {route.page === "tower" || (route.page === "labs" && !labs) ? (
-            <TowerView micOn={mic.on} onToggleMic={mic.toggle} />
+            <TowerView />
           ) : route.page === "labs" ? (
-            <TasksView micOn={mic.on} onToggleMic={mic.toggle} />
+            <TasksView />
           ) : (
             <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-3 lg:overflow-hidden">
               {route.page === "run" ? (
@@ -59,7 +57,7 @@ export function App() {
 
 // The product: production's health, or the incident the tower is working,
 // with one input underneath.
-function TowerView({ micOn, onToggleMic }: { micOn: boolean; onToggleMic: () => void }) {
+function TowerView() {
   const tasks = useTasks();
   const incident = useTower((s) => s.incident);
   const showIncident = useTower((s) => s.showIncident);
@@ -89,7 +87,7 @@ function TowerView({ micOn, onToggleMic }: { micOn: boolean; onToggleMic: () => 
     <div className="flex min-h-0 flex-1 flex-col gap-3 p-3">
       <ProposalBanner />
       {showing ? <IncidentPage task={incidentTask} /> : <HealthHome />}
-      <CommandBar micOn={micOn} onToggleMic={onToggleMic} simple />
+      <CommandBar simple />
     </div>
   );
 }
@@ -122,7 +120,7 @@ function useApprovalKeys() {
 }
 
 // Labs: tasks on the left, the selected task on the right, one input underneath.
-function TasksView({ micOn, onToggleMic }: { micOn: boolean; onToggleMic: () => void }) {
+function TasksView() {
   const tasks = useTasks();
   const selectedId = useTower((s) => s.selectedTaskId);
   const selected = tasks.find((t) => t.id === selectedId) ?? null;
@@ -159,7 +157,7 @@ function TasksView({ micOn, onToggleMic }: { micOn: boolean; onToggleMic: () => 
             <EmptyState />
           </div>
         )}
-        <CommandBar micOn={micOn} onToggleMic={onToggleMic} />
+        <CommandBar />
       </div>
     </div>
   );

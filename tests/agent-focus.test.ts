@@ -58,20 +58,10 @@ test("a confirmed typed agent command opens its inspector and owning task", asyn
   assert.equal(useTower.getState().selectedTaskId, "task-7");
   assert.equal(location.hash, "/");
   assert.ok(socket.sent.some((message) => message.type === "focus" && message.id === "7"));
-  assert.ok(socket.sent.some((message) => message.type === "command_context" && message.context.taskId === "task-7"));
 });
 
-test("a final voice transcript opens the routed agent without parsing number words", async (t) => {
-  const { socket } = await browser(t);
-  socket.receive({ type: "transcript", text: verdict.utterance, final: true });
-  assert.equal(useTower.getState().focused, null);
-  socket.receive({ type: "verdict", verdict });
-  assert.equal(useTower.getState().focused, "7");
-});
-
-test("interim speech and another tab's verdict cannot open an inspector", async (t) => {
+test("another tab's verdict cannot open an inspector", async (t) => {
   const { socket, location } = await browser(t);
-  socket.receive({ type: "transcript", text: verdict.utterance, final: false });
   socket.receive({ type: "verdict", verdict });
   assert.equal(useTower.getState().focused, null);
   assert.equal(location.hash, "#/runs");

@@ -52,7 +52,7 @@ function mission() {
     spawn: (_: unknown, request: SpawnRequest) => { spawned.push(request); return String(spawned.length); },
     stop: (id: string) => { stopped.push(id); },
     changed: () => {},
-    speak: () => {},
+    announce: () => {},
   };
   return {
     mission: new Mission({ template: "general", request: "Prepare a report", files: [], repoFiles: [] }, hooks),

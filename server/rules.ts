@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { writeJsonAtomic } from "./persistence.ts";
 
-// Standing rules the operator has spoken ("no new dependencies").
+// Standing rules the operator has set ("no new dependencies").
 // Persisted so they carry over to future sessions.
 export class RuleBook {
   private rules: string[] = [];

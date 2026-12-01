@@ -1,4 +1,4 @@
-// Drives an incident drill over the WebSocket: declare by voice, watch, and
+// Drives an incident drill over the WebSocket: declare through the command bar, watch, and
 // approve the first rollback request. Prints a compact log.
 import { towerSocket } from "./tower-socket.mjs";
 const seconds = Number(process.argv[2] ?? 120);
@@ -10,7 +10,7 @@ ws.on("open", () => ws.send(JSON.stringify({ type: "say", text: "declare an inci
 ws.on("message", (d) => {
   const m = JSON.parse(d);
   if (m.type === "verdict") console.log(ts(), "verdict:", m.verdict.intent, m.verdict.incidentAction, m.verdict.target, m.verdict.action);
-  if (m.type === "speak") console.log(ts(), "SPEAK:", m.text);
+  if (m.type === "announce") console.log(ts(), "ANNOUNCE:", m.text);
   if (m.type === "agent_event" && m.event.kind !== "text") console.log(ts(), `[${m.id}] ${m.event.kind}: ${m.event.text.slice(0, 120)}`);
   if (m.type === "state") {
     for (const a of m.agents) {

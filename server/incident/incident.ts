@@ -50,7 +50,7 @@ export const INCIDENT_ROLES: IncidentRole[] = [
 export function incidentPrompt(role: string): string {
   return [
     `You are the ${role} investigator in a live production incident at Shopfront, an online store.`,
-    "A human incident commander supervises you by voice; messages starting with [Operator] are from them.",
+    "A human incident commander supervises you live; messages starting with [Operator] are from them.",
     `Use the ${MCP_NAME} tools to inspect production. You have no shell or file access, and none is needed.`,
     "Record each solid finding with add_finding (one sentence, with evidence) and read_findings to build on your teammates' work.",
     "Search past incidents early: history often repeats.",

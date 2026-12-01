@@ -35,7 +35,7 @@ function setup(t: TestContext, store = new IncidentStore(":memory:")) {
     startFollowUp: (item) => followUps.push(item),
   });
   t.after(() => commander.stop());
-  const spoken = () => messages.flatMap((m) => (m.type === "speak" ? [m.text] : []));
+  const spoken = () => messages.flatMap((m) => (m.type === "announce" ? [m.text] : []));
   return { commander, store, source, messages, spawned, followUps, spoken, setIdle: () => investigators.forEach((a) => (a.status = "idle")) };
 }
 

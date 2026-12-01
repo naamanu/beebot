@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { useTower } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
-// A risky action waiting for a human. Approve or deny here, or by voice.
+// A risky action waiting for a human. Approve or deny here, from the keyboard (A / D), or in the command bar.
 export function ApprovalCard({ approval, compact = false, label }: { approval: Approval; compact?: boolean; label?: string }) {
   const send = useTower((s) => s.send);
   const connected = useTower((s) => s.connected);

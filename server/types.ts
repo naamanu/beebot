@@ -139,28 +139,16 @@ export interface Decision {
   question?: string;
 }
 
-export type MicStatus = "stopped" | "connecting" | "listening" | "error";
-
 export type ServerMsg =
   | { type: "state"; watch: WatchView; proposals: Proposal[]; agents: AgentView[]; rules: string[]; decisions: Decision[]; incident: IncidentView | null; missions: MissionView[]; tasks: TaskView[] }
   | { type: "agent_event"; id: string; event: AgentEvent; status: AgentStatus; runId: string | null; costUsd: number }
-  | { type: "transcript"; text: string; final: boolean }
-  | { type: "mic_state"; status: MicStatus; error?: string }
   | { type: "routing"; utterance: string }
   | { type: "verdict"; verdict: RouteVerdict }
-  | { type: "speak"; text: string }
+  | { type: "announce"; text: string } // something Waggle tells the operator
   | { type: "notice"; level: "info" | "error"; text: string }
   | { type: "telemetry" } // trace data changed: refetch
   | { type: "incident"; incident: IncidentView | null }
   | { type: "watch"; watch: WatchView };
-
-export interface CommandContext {
-  template: Template;
-  attachments: string[];
-  plan: boolean;
-  taskId: string | null;
-  uploading: boolean;
-}
 
 export type ClientMsg =
   | { type: "start"; tasks: string[] }
@@ -168,11 +156,8 @@ export type ClientMsg =
   | { type: "plan_decision"; missionId: string; decision: "approve" | "revise" | "cancel"; note?: string }
   | { type: "complete_task"; taskId: string }
   | { type: "cancel_start"; id: string }
-  | { type: "mic"; on: boolean }
-  | { type: "command_context"; context: CommandContext }
   | { type: "reset" }
   | { type: "focus"; id: string | null }
-  | { type: "select_task"; id: string | null } // so voice is scoped like typing
   | { type: "direct"; id: string; text: string }
   | { type: "control"; id: string; action: "stop" | "approve" }
   | { type: "approval"; id: string; decision: "approve" | "deny" }
