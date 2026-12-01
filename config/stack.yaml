@@ -1,0 +1,51 @@
+# The local demo stack (demo/stack): a real checkout → payments → Postgres
+# shop, metrics in Prometheus, logs in Loki, deploys through the deployer.
+#
+#   docker compose -f demo/stack/docker-compose.yml up -d --build
+#   WAGGLE_CONFIG=config/stack.yaml npm run dev
+
+name: Shopfront stack
+services: [checkout, payments]
+
+# The Watcher opens an incident when this stays above the threshold.
+health:
+  service: checkout
+  metric: error_rate
+  label: checkout errors
+  threshold: 5
+
+metrics:
+  prometheus:
+    url: http://127.0.0.1:9090
+    queries:
+      error_rate:
+        description: "error_rate (% of requests returning 5xx)"
+        # "or vector(0)": with no 5xx yet the error series doesn't exist, and a
+        # healthy service must read 0%, not "no data".
+        query: '100 * (sum(rate(http_requests_total{service="$service",status=~"5.."}[30s])) or vector(0)) / clamp_min(sum(rate(http_requests_total{service="$service"}[30s])), 0.001)'
+      p95_latency_ms:
+        description: "p95_latency_ms"
+        query: '1000 * histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{service="$service"}[30s])))'
+      rps:
+        description: "rps (requests per second)"
+        query: 'sum(rate(http_requests_total{service="$service"}[30s]))'
+      db_pool_in_use:
+        description: "db_pool_in_use (connections checked out; payments only)"
+        query: 'max(db_pool_in_use{service="$service"})'
+      db_pool_waiting:
+        description: "db_pool_waiting (requests queued for a connection; payments only)"
+        query: 'max(db_pool_waiting{service="$service"})'
+      db_pool_max:
+        description: "db_pool_max (configured pool size; payments only)"
+        query: 'max(db_pool_max{service="$service"})'
+
+logs:
+  loki:
+    url: http://127.0.0.1:3100
+    selector: '{service="$service"}'
+
+deployer:
+  url: http://127.0.0.1:8790
+  # token: ${DEPLOYER_TOKEN}   # when the deployer runs with DEPLOYER_TOKEN set
+
+status: deployer
