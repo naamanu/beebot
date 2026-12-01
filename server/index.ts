@@ -872,7 +872,7 @@ commander.startWatching();
 http.listen(PORT, "127.0.0.1", () => {
   const address = http.address();
   console.log(`Waggle server on 127.0.0.1:${typeof address === "object" ? address?.port : PORT}  (agents: ${AGENT_MODEL}, router: ${ROUTER_MODEL} × ${ROUTER_VOTES} votes, production: ${production.label})`);
-  if (!process.env.ANTHROPIC_API_KEY) console.warn("⚠ ANTHROPIC_API_KEY is not set in .env");
+  if (!process.env.ANTHROPIC_API_KEY) console.log("ANTHROPIC_API_KEY not set: agents use your Claude Code login; the router, evidence review and postmortem use your `ant auth login` profile.");
 });
 
 // Save before exiting so a restart picks up exactly where we left off.

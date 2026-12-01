@@ -23,13 +23,13 @@ Requires Node.js 24 or newer (for built-in `node:sqlite`), npm and Git.
 
 ```bash
 npm ci
-cp .env.example .env   # set ANTHROPIC_API_KEY
+cp .env.example .env   # optional: everything works from your logins
 npm run dev            # server on :8787, UI on http://localhost:5173
 ```
 
 Open the UI, then choose **Simulate a bad deploy** from the home screen or the ⋯ menu. After about 15–20 seconds the Watcher declares an incident and the investigators start.
 
-The agents use `ANTHROPIC_API_KEY` if it is set, otherwise your Claude Code login; the router, evidence review and postmortem need the API key. `npm run dev` does not restart the server when files change, so running agents aren't interrupted while you edit; use `npm run dev:watch` for auto-restart.
+**Credentials.** With `ANTHROPIC_API_KEY` set, everything uses it. Without it, the investigator agents run on your Claude Code login, and the router, evidence review, planner, titles and postmortem (direct Messages API calls) use your [`ant auth login`](https://github.com/anthropics/anthropic-cli) profile, billed to that Console organization. `npm run dev` does not restart the server when files change, so running agents aren't interrupted while you edit; use `npm run dev:watch` for auto-restart.
 
 ## How the router decides
 
