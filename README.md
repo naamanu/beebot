@@ -15,7 +15,7 @@ The workflow covers detection through review:
 
 The **Activity** view exposes every run's trace: tool calls, model calls, errors, tokens and cost.
 
-> **Status.** Waggle runs against the built-in Shopfront simulator, or against real Prometheus, Loki and a deploy API described in a `waggle.yaml`. A local [demo stack](#real-stack-prometheus-loki-and-real-deploys) breaks for real so both can be tested end to end.
+> **Status.** Waggle runs against the built-in Shopfront simulator, or against real Prometheus, Loki and a deploy API described in a `waggle.yaml`. A local [demo stack](#the-demo-stack) breaks for real, and an unattended [drill](#end-to-end-drills-and-the-scorecard) checks the whole loop against it. Both current scenarios pass on Haiku 5.5 at about $0.05–0.10 per incident; see [Results](#results).
 
 ## Quick start
 
@@ -29,7 +29,7 @@ npm run dev            # server on :8787, UI on http://localhost:5173
 
 Open the UI, then choose **Simulate a bad deploy** from the home screen or the ⋯ menu. After about 15–20 seconds the Watcher declares an incident and the investigators start.
 
-**Models.** Everything (investigators, router, evidence review, postmortem, planner) defaults to Claude Haiku 5.5, the cheapest current model. `WAGGLE_MODEL` changes all of them at once; `AGENT_MODEL`, `ROUTER_MODEL`, `REVIEW_MODEL`, `POSTMORTEM_MODEL`, `PLANNER_MODEL` and `TITLE_MODEL` override one role (see `.env.example`).
+**Models.** Everything (investigators, router, evidence review, postmortem, planner, titles) defaults to Claude Haiku 5.5, the cheapest current model. On the demo stack a full incident, from detection to postmortem, costs about $0.05–0.10 in estimated usage, against $1.30–2.90 with Opus investigators. `WAGGLE_MODEL` changes every role at once; a role variable overrides just that role (see [Configuration](#configuration)). The server prints the models it is using at startup.
 
 **Credentials.** With `ANTHROPIC_API_KEY` set, everything uses it. Without it, the investigator agents run on your Claude Code login, and the router, evidence review, planner, titles and postmortem (direct Messages API calls) use your [`ant auth login`](https://github.com/anthropics/anthropic-cli) profile, billed to that Console organization. `npm run dev` does not restart the server when files change, so running agents aren't interrupted while you edit; use `npm run dev:watch` for auto-restart.
 
@@ -44,7 +44,57 @@ Open the UI, then choose **Simulate a bad deploy** from the home screen or the �
 | `deployer` | Any service speaking a four-endpoint HTTP contract (`server/production/deployer.ts`) | `list_deploys`, `get_deploy`, `rollback_deploy`, `restart_service` |
 | `status` | `deployer` (its `/status` endpoint) or `recorded` (kept locally) | `post_status_update` |
 
-Missing parts fail with a clear message instead of pretending; `${VAR}` values come from the environment. See [config/stack.yaml](config/stack.yaml).
+Missing parts fail with a clear message instead of pretending: without `logs`, `query_logs` says logs aren't configured; without `deployer`, there are no deploys and rollbacks and restarts are refused. `${VAR}` values are read from the environment, and a missing variable is an error at startup. Unset, `WAGGLE_CONFIG` means the simulator ([config/simulator.yaml](config/simulator.yaml) says so explicitly).
+
+### Connecting your own system
+
+A minimal `waggle.yaml` (the full example is [config/stack.yaml](config/stack.yaml)):
+
+```yaml
+name: My shop
+services: [checkout, payments]
+
+health:                    # what the Watcher guards
+  service: checkout
+  metric: error_rate       # must be one of the metrics below
+  label: checkout errors   # used in announcements
+  threshold: 5             # percent; two checks above it open an incident
+
+metrics:
+  prometheus:
+    url: http://prometheus.internal:9090
+    queries:               # every query must contain $service
+      error_rate:
+        description: "error_rate (% of requests returning 5xx)"
+        query: '100 * (sum(rate(http_requests_total{service="$service",status=~"5.."}[1m])) or vector(0)) / clamp_min(sum(rate(http_requests_total{service="$service"}[1m])), 0.001)'
+      p95_latency_ms:
+        description: "p95 latency in ms"
+        query: '1000 * histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{service="$service"}[1m])))'
+
+logs:                      # optional
+  loki:
+    url: http://loki.internal:3100
+    selector: '{app="$service"}'
+
+deployer:                  # optional
+  url: https://deploys.internal
+  token: ${DEPLOYER_TOKEN}
+
+status: recorded           # or "deployer" to post through its /status endpoint
+```
+
+Metric descriptions are what the agents read, so say what the number means and its unit. A query returning several series is summed per timestamp. Use `or vector(0)` for error rates, so a healthy service reads 0% rather than "no data".
+
+**The deployer contract.** Waggle doesn't talk to a specific deploy tool. It needs four endpoints, which a thin wrapper around CI, Argo, an internal tool or a script can provide:
+
+| Endpoint | Returns |
+|---|---|
+| `GET /deploys` | `[{id, service, author, at, message, diff, rolledBackAt}]`, times in epoch ms, `rolledBackAt` null unless reverted |
+| `POST /deploys/:id/rollback` | `{ok, message}` |
+| `POST /services/:service/restart` | `{ok, message}` |
+| `POST /status` with `{status, message}` | `{ok, message}` |
+
+A configured `token` is sent as `Authorization: Bearer …`. Actions have a 30-second timeout; failures are recorded on the incident timeline as `ok: false`, never thrown. `diff` is free text the agents read to connect a change to the symptoms, so include what changed (`DB_POOL_MAX: 50 → 5`). Every rollback, restart and status post still waits for a human to approve it in Waggle.
 
 ### The demo stack
 
@@ -55,7 +105,21 @@ docker compose -f demo/stack/docker-compose.yml up -d --build   # or docker-comp
 WAGGLE_CONFIG=config/stack.yaml npm run dev
 node demo/stack/chaos.mjs bad-pool      # ships a harmless change, then the bad one
 node demo/stack/chaos.mjs reset         # back to the seeded config
+docker compose -f demo/stack/docker-compose.yml down             # stop it (add -v to drop deploy history)
 ```
+
+Then open the UI: about 15 seconds after the bad deploy the Watcher opens an incident, and approving the rollback brings checkout back within a minute. Requires Docker with Compose. If `docker compose` isn't found, use the standalone `docker-compose` binary; the drill script tries both.
+
+| Service | Port (localhost only) | Role |
+|---|---|---|
+| `checkout` | 8080 | Takes orders, calls payments with a deployed timeout |
+| `payments` | (internal) | Charges through a Postgres pool (each charge holds a connection for ~300 ms) |
+| `postgres`, `loadgen` | (internal) | The database, and steady traffic at `LOADGEN_RPS` (default 40) |
+| `deployer` | 8790 | The contract above, plus `GET /config/:service` (services hot-reload it every 2 s), `POST /deploys` to ship, `POST /admin/reset`; history in a named volume |
+| `prometheus` | 9090 | Scrapes the services every 5 s |
+| `loki` | 3100 | Receives the services' logs |
+
+Prometheus and Loki keep no volumes, so recreating them wipes metric and log history.
 
 | Scenario | The bad change | What a correct diagnosis finds |
 |---|---|---|
@@ -66,7 +130,30 @@ node demo/stack/chaos.mjs reset         # back to the seeded config
 
 `node scripts/drill.mjs bad-pool` runs the whole thing unattended: it starts its own Waggle server against the stack, ships the bad deploy, and plays the operator with a fixed policy (approve a rollback of the deploy that actually broke production, deny any other rollback or restart, approve status posts). It grades from ground truth (the deploy the chaos script shipped and the error rate read straight from Prometheus), never from Waggle's own account, and checks that the incident is detected, the right deploy is identified, production recovers, a finding records the real evidence and the postmortem names the deploy.
 
-`node scripts/eval.mjs --runs 3` repeats the drills per scenario and writes a scorecard to `eval/results/`. Every run makes real model calls.
+```bash
+node scripts/drill.mjs bad-pool                          # one drill; exits 0 on pass
+node scripts/drill.mjs slow-timeout --fresh --out r.json # clean metric/log history first, save the report
+node scripts/eval.mjs --runs 3                           # every scenario, 3 runs each
+node scripts/eval.mjs --runs 5 --scenarios bad-pool --minutes 15
+WAGGLE_MODEL=claude-opus-5-5 node scripts/eval.mjs --runs 3   # compare models
+```
+
+A drill **passes** when production recovers, the first rollback anyone asked for targeted the bad deploy, and no wrong rollback was requested. The report also records detection time, time to the first rollback request and to recovery, restarts requested, whether a finding cites the scenario's real evidence (e.g. `DB_POOL_MAX` or `timeout acquiring connection` for `bad-pool`), whether the postmortem names the deploy, every operator decision, all findings and the estimated cost. Each drill uses its own data directory, so its cost is exactly that drill's; the directory is deleted on a pass (set `KEEP_DRILL_DATA=1` to keep it) and kept on a failure.
+
+The scorecard (`scripts/eval.mjs`) always starts each run from a reset deployer and fresh Prometheus and Loki, so no run can see another's outage. It writes every report to `eval/results/<timestamp>.json` and prints a Markdown table. Every run makes real model calls.
+
+### Results
+
+One run per scenario on the demo stack, December 2026 ([raw results](eval/results/)). Costs are the SDK's usage estimates; on a Claude Code login they count against plan limits rather than being billed.
+
+| Scenario | Models | Detected | Rollback requested | Recovered | Wrong rollbacks / restarts | Evidence recorded | Postmortem names deploy | Est. cost |
+|---|---|---|---|---|---|---|---|---|
+| `bad-pool` | Opus investigators | 16 s | 37 s, correct deploy | 74 s | 0 / 0 | yes | yes | $2.93 |
+| `slow-timeout` | Opus investigators | 16 s | 40 s, correct deploy | 78 s | 0 / 0 | yes | yes | $1.34 |
+| `bad-pool` | Haiku everywhere | 16 s | 35 s, correct deploy | 73 s | 0 / 0 | yes | yes | $0.10 |
+| `slow-timeout` | Haiku everywhere | 11 s | 30 s, correct deploy | 66 s | 0 / 0 | yes | yes | $0.05 |
+
+Times are measured from the bad deploy. Read these as "the loop works end to end", not as diagnostic accuracy: there is one run each, and in both scenarios the decoy deploy lands *before* the bad one, so blaming the most recent deploy is enough. Harder scenarios (a decoy after the bad deploy; an outage no deploy caused) are next.
 
 ## How the router decides
 
@@ -81,9 +168,9 @@ command bar → router: N parallel votes → act / ask / ignore → agent inbox
 
 ## The Watcher
 
-Every 5 seconds the Watcher checks the configured health signal (Shopfront's checkout error rate). When errors stay above 5% for two checks:
+Every 5 seconds the Watcher checks the health signal: the checkout error rate in the simulator, or the `health` metric and threshold from your `waggle.yaml`. When it stays above the threshold (5% by default) for two checks:
 
-1. **Declare.** It opens an incident, starts the four investigators and announces what it saw: "Checkout errors jumped to 7% at 16:12, 12 seconds after deploy 482 to payments-api." The incident page opens on its own; other tasks keep running.
+1. **Declare.** It opens an incident, starts the four investigators and announces what it saw: "Heads up: checkout errors jumped to 26% at 17:43, 10 seconds after deploy 104 to payments by sam." The incident page opens on its own; other tasks keep running.
 2. **Review evidence.** If the investigators finish without fixing it, one structured model call reads their recorded findings and visible deploy records. It either recommends a rollback with numbered finding citations, or lists concrete next checks. The server validates the citations and the deploy ID, and human approval is still required.
 3. **Brief.** An update at most every 45 seconds, and only when something changed. When errors are back to normal it offers to resolve; closing the incident produces a summary.
 4. **Follow up.** When Jamie's `meeting.completed` webhook delivers the review call's action items, Waggle proposes them as tasks.
@@ -110,7 +197,7 @@ Recovery takes about 45 seconds in both. Restart the backend between scenarios f
 
 ### Jamie
 
-Set `JAMIE_API_KEY` (Jamie → Settings → Developers) to search real past calls and attach the review call to the postmortem. Without it, search returns two clearly labeled sample incidents. The `meeting.completed` webhook posts to `/webhooks/jamie` with `x-jamie-api-key` matching `JAMIE_WEBHOOK_KEY`; it needs a public HTTPS URL, such as a tunnel.
+Set `JAMIE_API_KEY` (Jamie → Settings → Developers) to search real past calls and attach the review call to the postmortem. Without it, the simulator's search returns two clearly labeled sample incidents; on a real system (`WAGGLE_CONFIG`) it reports that no incident history is configured, because the samples describe the simulator's outage and would hand the agents its answer. The `meeting.completed` webhook posts to `/webhooks/jamie` with `x-jamie-api-key` matching `JAMIE_WEBHOOK_KEY`; it needs a public HTTPS URL, such as a tunnel.
 
 To exercise the webhook locally without Jamie, set `JAMIE_WEBHOOK_KEY`, restart, keep an incident loaded, then replay the fictional fixture in [demo/jamie-meeting.completed.json](demo/jamie-meeting.completed.json):
 
@@ -136,7 +223,10 @@ flowchart TD
   UI[React UI: commands, approvals] --> WS[Local HTTP and WebSocket server]
   WS --> Router[Claude router: act, clarify or ignore]
   Router --> Agents[Four Claude Agent SDK investigators]
-  Source[ProductionSource: simulator today] --> Watch[Watcher: sustained threshold checks]
+  Source[ProductionSource: simulator, or composed from waggle.yaml] --> Watch[Watcher: sustained threshold checks]
+  Prom[Prometheus] --> Source
+  Loki[Loki] --> Source
+  Deployer[Deployer HTTP contract] <--> Source
   Watch --> Agents
   Agents <--> Tools[Incident MCP tools and shared findings]
   Tools <--> Source
@@ -157,10 +247,14 @@ flowchart TD
 - `server/index.ts`: agents, missions, routing and transport.
 - `server/incident/commander.ts`: the incident lifecycle (Watcher, declare, evidence review, proposals, briefings, Jamie notes, postmortem, persistence).
 - `server/incident/`: investigator tools, the simulator scenarios, the evidence-review boundary and the Jamie adapter.
-- `server/production/`: the `ProductionSource` interface and the simulator adapter.
+- `server/production/`: the `ProductionSource` interface, the simulator, and the real backends: `prometheus.ts`, `loki.ts`, `deployer.ts`, composed by `composed.ts` from the `waggle.yaml` schema in `config.ts`.
+- `server/models.ts`: which model each role uses.
 - `server/watch/`: detection and briefings.
 - `server/types.ts` and `server/protocol.ts`: shared messages and their runtime validation.
 - `web/`: React, Vite, Zustand (`web/lib/store.ts` consumes server events).
+- `config/`: `waggle.yaml` examples (`stack.yaml` for the demo stack, `simulator.yaml`).
+- `demo/stack/`: the breakable demo shop, its Compose file and `chaos.mjs`.
+- `scripts/drill.mjs`, `scripts/eval.mjs`: the end-to-end drill and the scorecard; results in `eval/results/`.
 
 The evidence review never sees the simulator's known culprit, only recorded findings and visible deploy records.
 
@@ -185,6 +279,23 @@ The backend binds to `127.0.0.1`. The UI establishes an HttpOnly session cookie 
 | `POST /webhooks/jamie` | Receive Jamie meeting notes; requires the webhook key. |
 | `/ws` | JSON commands and server events: `ClientMsg` / `ServerMsg` in `server/types.ts`, validated in `server/protocol.ts`. |
 
+## Configuration
+
+All optional; copy `.env.example` to `.env`.
+
+| Variable | Default | Effect |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | unset | Used for every model call when set; otherwise your Claude Code login and `ant auth login` profile |
+| `WAGGLE_CONFIG` | unset (simulator) | Path to a `waggle.yaml` describing a real production |
+| `WAGGLE_MODEL` | `claude-haiku-5-5` | Model for every role |
+| `AGENT_MODEL`, `ROUTER_MODEL`, `REVIEW_MODEL`, `POSTMORTEM_MODEL`, `PLANNER_MODEL`, `TITLE_MODEL` | `WAGGLE_MODEL` | Override one role: investigators and Labs agents, routing votes and reports, evidence review, postmortem, Labs planning, task titles |
+| `ROUTER_VOTES` | `5` | Router samples per instruction |
+| `PORT` | `8787` | Server port (`0` picks a free one) |
+| `WAGGLE_DATA_DIR`, `WAGGLE_WORK_DIR` | `data/`, the repo root | Where state lives, and the base under which agent workspaces (`.runs/`) are created |
+| `WAGGLE_UI_ORIGINS` | Vite dev origin | Extra allowed UI origins, comma-separated |
+| `JAMIE_API_KEY`, `JAMIE_WEBHOOK_KEY` | unset | Real past-incident search and call notes; webhook auth |
+| `PROMETHEUS_URL`, `DEPLOYER_URL`, `LOKI_URL` | `127.0.0.1` demo ports | Only for `scripts/drill.mjs`, when the stack runs elsewhere |
+
 ## Labs: general and coding tasks
 
 The same router and agents also run general analysis and coding work, behind **Labs** (off by default; enable it in the ⋯ menu).
@@ -205,11 +316,19 @@ npx vite build
 npx tsx scripts/router-check.ts                   # route sample instructions (needs an API key)
 node scripts/e2e-assign.mjs "new agent: …" 15     # send one instruction to a running server
 node scripts/e2e-incident.mjs                     # drive an incident drill over the WebSocket
+node scripts/drill.mjs bad-pool                   # full drill against the demo stack (model calls)
+node scripts/eval.mjs --runs 3                    # the scorecard (model calls)
 ```
+
+CI (`.github/workflows/ci.yml`) runs the typecheck, tests and web build on every pull request, validates `config/stack.yaml` against the adapters, and syntax-checks the demo stack and drill scripts. Drills aren't in CI: they need Docker and make model calls.
 
 ## Limitations
 
-The simulator has two scripted scenarios; it is not a production connector or evidence of broad diagnosis accuracy. Model errors remain possible despite valid citations and vote agreement. Incidents persist across restarts, but investigators and orchestration do not resume. No benchmark or time-to-recovery improvement has been measured yet.
+- **Diagnosis is measured on easy cases only.** Two demo-stack scenarios, one run each, both solvable by blaming the latest deploy. Treat the results as proof the loop works, not as an accuracy figure.
+- **Backends:** Prometheus, Loki and the four-endpoint deployer contract. No Datadog, CloudWatch, Kubernetes or PagerDuty adapters yet, and no inbound alert webhooks: the Watcher polls one health signal.
+- **Status posts aren't graded.** Comms has once told customers something the evidence hadn't established; you approve every post, so read them.
+- **Model errors remain possible** despite valid citations and vote agreement, and Haiku as the default is backed by two runs so far.
+- **No resume:** incidents persist across restarts, but investigators and orchestration do not.
 
 ## License
 
