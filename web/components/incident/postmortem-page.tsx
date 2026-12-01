@@ -31,7 +31,7 @@ export function PostmortemPage() {
 
   if (!incident) {
     return (
-      <div className="grid flex-1 place-items-center rounded-xl bg-card text-sm text-muted-foreground ring-1 ring-foreground/10">
+      <div className="grid flex-1 place-items-center rounded-xl bg-card text-sm text-muted-foreground ring-1 ring-border">
         No incident in this session. Declare one from Home.
       </div>
     );
@@ -42,7 +42,7 @@ export function PostmortemPage() {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <ProposalBanner />
-      <header className="flex shrink-0 flex-wrap items-center gap-3 rounded-xl bg-card px-5 py-4 ring-1 ring-foreground/10">
+      <header className="flex shrink-0 flex-wrap items-center gap-3 rounded-xl bg-card px-5 py-4 ring-1 ring-border">
         <Button variant="ghost" size="icon-sm" onClick={() => navigate("/")} aria-label="Back to Waggle">
           <ArrowLeft />
         </Button>
@@ -61,7 +61,7 @@ export function PostmortemPage() {
         </div>
       </header>
 
-      <article className="min-h-0 flex-1 overflow-y-auto rounded-xl bg-card px-8 py-6 ring-1 ring-foreground/10 [scrollbar-width:thin]">
+      <article className="min-h-0 flex-1 overflow-y-auto rounded-xl bg-card px-8 py-6 ring-1 ring-border [scrollbar-width:thin]">
         {incident.skippedInvestigation?.demoRecoveryAt !== undefined && <p role="status" className="mx-auto mb-4 max-w-3xl rounded-xl border border-span-tool/40 bg-span-tool/5 p-3 text-sm">Demo services reset to healthy. Open questions remain saved for follow-up.</p>}
         {hasUnconfirmedRecovery(incident) && <p role="status" className="mb-4 rounded-xl border border-span-http/40 bg-span-http/5 p-3 text-sm">Investigation closed with open questions. Production recovery remains unconfirmed.</p>}
         {generate.isPending && (

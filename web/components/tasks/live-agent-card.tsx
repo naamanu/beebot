@@ -34,7 +34,7 @@ export function LiveAgentCard({ agent }: { agent: AgentView }) {
   return (
     <article
       className={cn(
-        "relative flex min-h-0 flex-col overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10 transition-shadow duration-300",
+        "relative flex min-h-0 flex-col overflow-hidden rounded-xl bg-card ring-1 ring-border transition-shadow duration-300",
         agent.status === "blocked" && "ring-2 ring-span-http/70",
         glow && "shadow-[0_0_0_6px] shadow-span-http/20 ring-2 ring-span-http",
         focused && !glow && "ring-2 ring-foreground/40",
@@ -58,7 +58,7 @@ export function LiveAgentCard({ agent }: { agent: AgentView }) {
 
       {/* Now: the one line a controller needs at a glance */}
       <p className={cn("border-b border-border px-3.5 py-2 font-mono text-[12px] leading-snug", live ? "text-foreground" : "text-muted-foreground")}>
-        <span className="mr-1.5 text-[10.5px] tracking-wide text-muted-foreground uppercase">now</span>
+        <span className="mr-1.5 text-[12px] text-muted-foreground">now</span>
         <span className="break-words">{currentAction(agent) || "…"}</span>
       </p>
 

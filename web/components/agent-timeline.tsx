@@ -3,6 +3,7 @@ import type { AgentEvent } from "../../server/types.ts";
 import { Dot } from "@/components/pill";
 import { Markdown } from "@/components/markdown";
 import { EVENT_STYLE, formatDuration, splitTool } from "@/lib/spans";
+import { toolWords } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 
 // An agent's full history: tool calls as compact rows, messages, steers,
@@ -44,10 +45,10 @@ function TimelineItem({ event, rel }: { event: AgentEvent; rel: number }) {
   if (event.kind === "tool") {
     const { name, detail } = splitTool(event.text);
     return (
-      <li className="relative flex items-center gap-2.5 py-1">
+      <li className={cn("relative flex items-center gap-2.5 py-1", name === "add_finding" && "-mx-3 my-0.5 rounded-md bg-span-tool/8 px-3 py-1.5")}>
         {marker}
-        <span className="text-[13px] font-semibold">{name}</span>
-        <span className="truncate font-mono text-xs text-muted-foreground">{detail}</span>
+        <span className="shrink-0 text-[13.5px] font-semibold">{toolWords(name)}</span>
+        <span className="truncate font-mono text-xs text-muted-foreground" title={`${name}${detail ? ` · ${detail}` : ""}`}>{name === "add_finding" ? detail : `${name}${detail ? ` ${detail}` : ""}`}</span>
         {time}
       </li>
     );

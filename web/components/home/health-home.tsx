@@ -23,11 +23,11 @@ export function HealthHome() {
   const off = watch && !watch.enabled;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col items-center gap-6 overflow-y-auto rounded-xl bg-card px-6 py-10 ring-1 ring-foreground/10">
+    <div className="flex min-h-0 flex-1 flex-col items-center gap-10 overflow-y-auto px-4 py-10 sm:px-6">
       <section
         className={cn(
-          "flex w-full max-w-3xl flex-col gap-6 rounded-2xl p-8 ring-1",
-          bad ? "bg-span-error/5 ring-span-error/40" : "bg-background ring-foreground/10",
+          "flex w-full max-w-4xl flex-col gap-6 border-t-2 pt-8",
+          bad ? "border-span-error" : "border-foreground",
         )}
         aria-live="polite"
       >
@@ -68,11 +68,11 @@ export function HealthHome() {
       </section>
 
       {incident && (
-        <section className="w-full max-w-3xl">
-          <h2 className="mb-2 text-[12px] font-medium tracking-wide text-muted-foreground uppercase">{incident.status === "resolved" ? "Last incident" : "Open incident"}</h2>
+        <section className="w-full max-w-4xl">
+          <h2 className="mb-3 border-b border-border pb-2 text-[15px] font-semibold">{incident.status === "resolved" ? "Last incident" : "Open incident"}</h2>
           <button
             onClick={() => setShowIncident(true)}
-            className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left ring-1 ring-foreground/10 transition-colors hover:bg-accent"
+            className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-md px-2 py-3 text-left transition-colors hover:bg-accent"
           >
             <Siren className={cn("size-4 shrink-0", incident.status === "resolved" ? "text-muted-foreground" : "text-span-error")} />
             <span className="min-w-0 flex-1">
@@ -88,9 +88,9 @@ export function HealthHome() {
       )}
 
       {followUps.length > 0 && (
-        <section className="w-full max-w-3xl">
-          <h2 className="mb-2 text-[12px] font-medium tracking-wide text-muted-foreground uppercase">Follow-ups from the review</h2>
-          <ul className="flex flex-col divide-y divide-border rounded-xl ring-1 ring-foreground/10">
+        <section className="w-full max-w-4xl">
+          <h2 className="mb-3 border-b border-border pb-2 text-[15px] font-semibold">Follow-ups from the review</h2>
+          <ul className="flex flex-col divide-y divide-border">
             {followUps.map((t) => (
               <li key={t.id} className="flex items-center gap-2 pr-3">
                 <button

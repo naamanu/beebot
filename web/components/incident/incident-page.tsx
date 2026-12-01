@@ -7,7 +7,8 @@ import { toast } from "sonner";
 import type { TaskView } from "../../../server/types.ts";
 import { Button } from "@/components/ui/button";
 import { Dot } from "@/components/pill";
-import { TaskDetail } from "@/components/tasks/task-detail";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { IncidentLive } from "./live-view";
 import { useNow } from "@/hooks/use-now";
 import { navigate } from "@/hooks/use-route";
 import { hasUnconfirmedRecovery, plainIncidentStatus } from "@/lib/incident-status";
@@ -17,11 +18,12 @@ import { cn } from "@/lib/utils";
 import { SkipInvestigationButton } from "./recommendation-panel";
 import { JamieNotesControls } from "./jamie-notes-controls";
 
+// Briefing status: coloured text on an underline, not a filled badge.
 const TONE: Record<string, string> = {
-  bad: "bg-span-error/10 text-span-error ring-span-error/30",
-  waiting: "bg-span-http/15 text-span-http ring-span-http/40",
-  recovering: "bg-span-workflow/10 text-span-workflow ring-span-workflow/30",
-  good: "bg-span-tool/10 text-span-tool ring-span-tool/30",
+  bad: "text-span-error border-span-error",
+  waiting: "text-span-http border-span-http",
+  recovering: "text-span-workflow border-span-workflow",
+  good: "text-span-tool border-span-tool",
 };
 
 // One incident, full screen: what's happening now, what happened, and the
@@ -44,7 +46,7 @@ export function IncidentPage({ task }: { task: TaskView }) {
   }, [incident.id, incident.skippedInvestigation?.at]);
 
   return (
-    <article className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
+    <article className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-card ring-1 ring-border">
       <header className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3">
         <Button variant="ghost" size="icon-sm" onClick={() => setShowIncident(false)} aria-label="Back to production health">
           <ArrowLeft />
@@ -57,7 +59,7 @@ export function IncidentPage({ task }: { task: TaskView }) {
             {incident.interrupted && <> · restored after a restart</>} · {hasUnconfirmedRecovery(incident) ? "investigation closed; recovery unconfirmed" : <>customers affected {formatDuration((incident.mitigatedAt ?? (open ? now : incident.timeline.at(-1)?.at ?? now)) - incident.impactAt)}</>}
           </p>
         </div>
-        <span className={cn("inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium ring-1", TONE[status.tone])}>
+        <span className={cn("inline-flex h-7 items-center gap-1.5 border-b-2 px-0.5 text-[13.5px] font-semibold", TONE[status.tone])}>
           <Dot className={cn(status.tone === "good" ? "bg-span-tool" : status.tone === "waiting" ? "animate-pulse bg-span-http" : status.tone === "recovering" ? "bg-span-workflow" : "animate-pulse bg-span-error")} />
           {status.label}
         </span>
@@ -74,29 +76,19 @@ export function IncidentPage({ task }: { task: TaskView }) {
         )}
       </header>
 
-      <nav className="flex gap-1 border-b border-border px-4" aria-label="Incident views">
-        {(["live", "timeline", "postmortem"] as const).map((t) => (
-          <button
-            key={t}
-            onClick={() => setTab(t)}
-            aria-current={tab === t ? "page" : undefined}
-            className={cn(
-              "-mb-px border-b-2 px-3 py-2.5 text-sm capitalize",
-              tab === t ? "border-foreground font-medium" : "border-transparent text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {t}
-            {t === "postmortem" && incident.postmortemState === "writing" && <Loader2 className="ml-1.5 inline size-3.5 animate-spin" />}
-            {t === "postmortem" && incident.postmortemState === "ready" && <Dot className="ml-1.5 bg-span-tool" />}
-          </button>
-        ))}
-      </nav>
+      <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)} className="gap-0 border-b border-border px-4">
+        <TabsList variant="line" aria-label="Incident views" className="h-auto">
+          {(["live", "timeline", "postmortem"] as const).map((t) => (
+            <TabsTrigger key={t} value={t} className="px-3 py-2.5 text-sm capitalize">
+              {t}
+              {t === "postmortem" && incident.postmortemState === "writing" && <Loader2 className="ml-1.5 inline size-3.5 animate-spin" />}
+              {t === "postmortem" && incident.postmortemState === "ready" && <Dot className="ml-1.5 bg-span-tool" />}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
 
-      {tab === "live" && (
-        <div className="flex min-h-0 flex-1 [&>article]:rounded-none [&>article]:ring-0">
-          <TaskDetail task={task} embedded />
-        </div>
-      )}
+      {tab === "live" && <IncidentLive incident={incident} task={task} />}
       {tab === "timeline" && <Timeline />}
       {tab === "postmortem" && <Postmortem />}
     </article>

@@ -1,16 +1,16 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource/cal-sans";
-@import "@fontsource-variable/inter";
-@import "@fontsource-variable/geist-mono";
+@import "@fontsource-variable/instrument-sans";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-    --font-heading: 'Cal Sans', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
-    --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
-    --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+    --font-heading: 'Instrument Sans Variable', ui-sans-serif, system-ui, sans-serif;
+    --font-sans: 'Instrument Sans Variable', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
     --color-span-agent: var(--span-agent);
     --color-span-chat: var(--span-chat);
     --color-span-tool: var(--span-tool);
@@ -59,93 +59,94 @@
     --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/* Briefing: an incident desk, not a dashboard. White paper, ink, hairline
+   rules instead of boxes, one cobalt for action. Status colours carry
+   meaning only: coral is trouble, amber waits on a human, cobalt is
+   recovering (and action), green is healthy. */
 :root {
-    /* Light zinc theme, inspired by telemetry.dev's dashboard */
-    --radius: 0.625rem;
-    --background: oklch(0.985 0 0);
-    --foreground: oklch(0.21 0.006 285.9);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.21 0.006 285.9);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.21 0.006 285.9);
-    --primary: oklch(0.21 0.006 285.9);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0 0 0 / 4%);
-    --secondary-foreground: oklch(0.274 0.006 286);
-    --muted: oklch(0 0 0 / 4%);
-    --muted-foreground: oklch(0.52 0.014 286);
-    --accent: oklch(0 0 0 / 3%);
-    --accent-foreground: oklch(0.21 0.006 285.9);
-    --destructive: oklch(0.58 0.2 27);
-    --border: oklch(0 0 0 / 8%);
-    --input: oklch(0 0 0 / 10%);
-    --ring: oklch(0.55 0.014 286 / 50%);
+    --radius: 0.375rem;
+    --background: #ffffff;
+    --foreground: #111216;
+    --card: #ffffff;
+    --card-foreground: #111216;
+    --popover: #ffffff;
+    --popover-foreground: #111216;
+    --primary: #2343f5;
+    --primary-foreground: #ffffff;
+    --secondary: #f5f6f8;
+    --secondary-foreground: #24262c;
+    --muted: #f5f6f8;
+    --muted-foreground: #5f636b;
+    --accent: #f0f2fe;
+    --accent-foreground: #111216;
+    --destructive: #d9432b;
+    --border: #dcdde1;
+    --input: #cfd1d6;
+    --ring: #2343f5;
     /* Span colors: one per kind of event, deep enough to read on white */
-    --span-agent: oklch(0.63 0.19 30);
-    --span-chat: oklch(0.58 0.17 298);
-    --span-tool: oklch(0.6 0.16 140);
-    --span-retrieval: oklch(0.6 0.12 215);
-    --span-http: oklch(0.64 0.17 52);
-    --span-workflow: oklch(0.56 0.18 258);
-    --span-embed: oklch(0.6 0.17 345);
-    --span-error: oklch(0.58 0.21 25);
+    --span-agent: #d9432b;
+    --span-chat: #7b3fc4;
+    --span-tool: #12775a;
+    --span-retrieval: #0f7c99;
+    --span-http: #a8700f;
+    --span-workflow: #2343f5;
+    --span-embed: #b8326f;
+    --span-error: #d9432b;
     --chart-1: var(--span-chat);
     --chart-2: var(--span-tool);
     --chart-3: var(--span-retrieval);
     --chart-4: var(--span-http);
     --chart-5: var(--span-workflow);
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.21 0.006 285.9);
-    --sidebar-primary: oklch(0.21 0.006 285.9);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0 0 0 / 3%);
-    --sidebar-accent-foreground: oklch(0.21 0.006 285.9);
-    --sidebar-border: oklch(0 0 0 / 8%);
-    --sidebar-ring: oklch(0.55 0.014 286 / 50%);
+    --sidebar: #ffffff;
+    --sidebar-foreground: #111216;
+    --sidebar-primary: #2343f5;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #f5f6f8;
+    --sidebar-accent-foreground: #111216;
+    --sidebar-border: #dcdde1;
+    --sidebar-ring: #2343f5;
 }
 
 .dark {
-    /* Zinc base, inspired by telemetry.dev's dark theme */
-    --background: oklch(0.141 0.005 285.8);
-    --foreground: oklch(0.967 0.001 286.4);
-    --card: oklch(0.17 0.005 285.8);
-    --card-foreground: oklch(0.967 0.001 286.4);
-    --popover: oklch(0.19 0.006 285.8);
-    --popover-foreground: oklch(0.967 0.001 286.4);
-    --primary: oklch(0.967 0.001 286.4);
-    --primary-foreground: oklch(0.21 0.006 285.9);
-    --secondary: oklch(1 0 0 / 6%);
-    --secondary-foreground: oklch(0.92 0.004 286.3);
-    --muted: oklch(1 0 0 / 5%);
-    --muted-foreground: oklch(0.65 0.015 286);
-    --accent: oklch(1 0 0 / 4%);
-    --accent-foreground: oklch(0.967 0.001 286.4);
-    --destructive: oklch(0.68 0.17 28);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 12%);
-    --ring: oklch(0.705 0.015 286 / 60%);
-    /* Span colors: one per kind of event, like trace waterfalls */
-    --span-agent: oklch(0.68 0.17 28);
-    --span-chat: oklch(0.72 0.14 298);
-    --span-tool: oklch(0.76 0.15 135);
-    --span-retrieval: oklch(0.76 0.12 205);
-    --span-http: oklch(0.73 0.16 55);
-    --span-workflow: oklch(0.64 0.17 255);
-    --span-embed: oklch(0.72 0.15 345);
-    --span-error: oklch(0.65 0.21 22);
+    --background: #101114;
+    --foreground: #f1f1ee;
+    --card: #101114;
+    --card-foreground: #f1f1ee;
+    --popover: #181a1f;
+    --popover-foreground: #f1f1ee;
+    --primary: #8494ff;
+    --primary-foreground: #0b0d1a;
+    --secondary: #181a1f;
+    --secondary-foreground: #e4e4e1;
+    --muted: #181a1f;
+    --muted-foreground: #9ea2a9;
+    --accent: #1b1e2c;
+    --accent-foreground: #f1f1ee;
+    --destructive: #ff7d66;
+    --border: #2a2c32;
+    --input: #34373e;
+    --ring: #8494ff;
+    --span-agent: #ff8f7a;
+    --span-chat: #b993ff;
+    --span-tool: #4cc39b;
+    --span-retrieval: #5cc4dd;
+    --span-http: #e6ad4c;
+    --span-workflow: #8494ff;
+    --span-embed: #f084b4;
+    --span-error: #ff7d66;
     --chart-1: var(--span-chat);
     --chart-2: var(--span-tool);
     --chart-3: var(--span-retrieval);
     --chart-4: var(--span-http);
     --chart-5: var(--span-workflow);
-    --sidebar: oklch(0.141 0.005 285.8);
-    --sidebar-foreground: oklch(0.967 0.001 286.4);
-    --sidebar-primary: oklch(0.967 0.001 286.4);
-    --sidebar-primary-foreground: oklch(0.21 0.006 285.9);
-    --sidebar-accent: oklch(1 0 0 / 4%);
-    --sidebar-accent-foreground: oklch(0.967 0.001 286.4);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.705 0.015 286 / 60%);
+    --sidebar: #101114;
+    --sidebar-foreground: #f1f1ee;
+    --sidebar-primary: #8494ff;
+    --sidebar-primary-foreground: #0b0d1a;
+    --sidebar-accent: #181a1f;
+    --sidebar-accent-foreground: #f1f1ee;
+    --sidebar-border: #2a2c32;
+    --sidebar-ring: #8494ff;
 }
 
 @layer base {
@@ -157,11 +158,12 @@
     }
   html {
     @apply font-sans antialiased;
-    font-feature-settings: "cv01" 1, "cv02" 1, "cv03" 1, "cv04" 1, "cv09" 1, "ss07" 1, "ss08" 1;
-    font-variant-numeric: slashed-zero;
     }
   h1, h2, h3 {
-    @apply font-heading;
+    @apply font-heading font-semibold tracking-tight;
+    }
+  code, kbd, samp, .font-mono {
+    font-variant-numeric: slashed-zero;
     }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
@@ -178,7 +180,7 @@
   .task-progress::-webkit-progress-bar { background: var(--secondary); border-radius: 999px; }
   .task-progress::-webkit-progress-value { background: var(--span-tool); border-radius: 999px; }
   .task-progress::-moz-progress-bar { background: var(--span-tool); border-radius: 999px; }
-  .prose-postmortem { @apply text-[14.5px] leading-relaxed text-foreground; }
+  .prose-postmortem { @apply text-[15.5px] leading-relaxed text-foreground; }
   .prose-postmortem h1 { @apply mb-2 font-heading text-3xl; }
   .prose-postmortem h2 { @apply mt-8 mb-2 font-heading text-xl; }
   .prose-postmortem h3 { @apply mt-5 mb-1.5 font-heading text-base; }

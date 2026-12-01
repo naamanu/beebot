@@ -83,7 +83,7 @@ function LiveTask({ task, members, embedded }: { task: TaskView; members: AgentV
   const waiting = members.filter((a) => a.approval);
   const rail = waiting.length > 0 || task.needs.some((x) => x.type === "plan") || (mission && !mission.quick && mission.plan) || (task.kind === "incident" && incident);
   return (
-    <article className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
+    <article className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-card ring-1 ring-border">
       {!embedded && <TaskHeader task={task} />}
       {task.kind === "incident" && incident && (
         <div className="border-b border-border px-4 py-3 [&>section]:shadow-none [&>section]:ring-0 [&>section]:p-0">
@@ -100,10 +100,10 @@ function LiveTask({ task, members, embedded }: { task: TaskView; members: AgentV
           ))}
         </div>
         {rail && (
-          <aside className="flex min-h-0 w-80 shrink-0 flex-col gap-4 overflow-y-auto rounded-xl bg-card p-4 ring-1 ring-foreground/10 [scrollbar-width:thin]">
+          <aside className="flex min-h-0 w-80 shrink-0 flex-col gap-4 overflow-y-auto rounded-xl bg-card p-4 ring-1 ring-border [scrollbar-width:thin]">
             {waiting.length > 0 && (
               <div className="flex flex-col gap-2">
-                <h3 className="text-[11px] font-medium tracking-wide text-span-http uppercase">Needs you</h3>
+                <h3 className="border-b border-span-http pb-1.5 text-[14px] font-semibold text-span-http">Needs you</h3>
                 {waiting.map((a) => (
                   <ApprovalCard key={a.approval!.id} approval={a.approval!} label={agentName(a)} />
                 ))}
@@ -112,7 +112,7 @@ function LiveTask({ task, members, embedded }: { task: TaskView; members: AgentV
             {mission?.status === "awaiting_approval" && <ApprovalBar missionId={mission.id} />}
             {task.kind === "work" && (
               <div>
-                <h3 className="mb-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">You asked</h3>
+                <h3 className="mb-1 text-[14px] font-semibold">You asked</h3>
                 <p className="line-clamp-4 text-[13px] leading-snug">{task.request}</p>
               </div>
             )}
@@ -134,7 +134,7 @@ function CompactPlan({ mission, members }: { mission: NonNullable<ReturnType<typ
   const owner = (stepId: string) => mission.allocation?.workstreams.find((w) => w.stepIds.includes(stepId));
   return (
     <div>
-      <h3 className="mb-1.5 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Plan · {mission.plan!.steps.length} steps</h3>
+      <h3 className="mb-1.5 text-[14px] font-semibold">Plan · {mission.plan!.steps.length} steps</h3>
       <ol className="flex flex-col gap-1">
         {mission.plan!.steps.map((s) => {
           const w = owner(s.id);
@@ -162,17 +162,21 @@ function TaskStory({ task, embedded }: { task: TaskView; embedded: boolean }) {
   const incident = useWaggle((s) => s.incident);
   const mission = task.missionId ? missions.find((m) => m.id === task.missionId) : undefined;
   const members = task.agentIds.flatMap((id) => agents.filter((a) => a.id === id));
+  const twoColumn = (task.kind as string) === "incident"; // widened so both branches keep every kind check
   const failure = mission?.error || members.flatMap((agent) => agent.events)
     .filter((event) => event.kind === "error")
     .sort((a, b) => b.at - a.at)[0]?.text;
 
   return (
-    <article className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
+    <article className={cn("flex min-h-0 flex-1 flex-col overflow-hidden", !embedded && "rounded-xl bg-card ring-1 ring-border")}>
       {!embedded && <TaskHeader task={task} />}
 
       <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:thin]">
-        <div className="mx-auto flex max-w-4xl flex-col gap-6 px-4 py-5 sm:px-6">
-          {task.kind === "incident" && incident && <IncidentBar incident={incident} minimal={embedded} />}
+        {/* Incidents read as a briefing: the story on the left, what needs you and who is working on the right. */}
+        {twoColumn ? (
+          <div className="mx-auto grid max-w-7xl grid-cols-1 gap-x-10 gap-y-8 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(300px,380px)]">
+            <div className="flex min-w-0 flex-col gap-6">
+          {task.kind === "incident" && incident && <IncidentBar incident={incident} inline={embedded} minimal={embedded} />}
           {task.kind === "incident" && incident && <RecommendationPanel incident={incident} />}
 
           {task.status === "ready" && task.kind === "incident" && incident && incident.fixAppliedAt === null && (
@@ -203,6 +207,53 @@ function TaskStory({ task, embedded }: { task: TaskView; embedded: boolean }) {
             </div>
           )}
 
+          {task.kind === "incident" && incident && (
+            <div className="[&>section]:max-h-none [&>section]:border-t-0 [&>section]:p-0">
+              <FindingsPanel incident={incident} />
+            </div>
+          )}
+
+              <ActivityLink task={task} members={members} />
+            </div>
+            <aside className="flex min-w-0 flex-col gap-8 lg:sticky lg:top-0 lg:self-start">
+          {/* What needs you comes first */}
+          {(task.needs.some((n) => n.type === "approval") || mission?.status === "awaiting_approval") && (
+            <Section title="Needs you" accent>
+              <div className="flex flex-col gap-2">
+                {members.filter((a) => a.approval).map((a) => (
+                  <ApprovalCard key={a.approval!.id} approval={a.approval!} label={agentName(a)} />
+                ))}
+                {mission?.status === "awaiting_approval" && (
+                  <p className="text-[13.5px]">The plan below is ready. Approve it and the planner decides how many agents to use.</p>
+                )}
+              </div>
+            </Section>
+          )}
+
+          {members.length > 0 && (
+            <Section title={task.kind === "incident" ? "Investigators" : "Agents"}>
+              {mission && !mission.quick && mission.workers.length > 0 && (
+                <div className="mb-3">
+                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1 text-xs text-muted-foreground">
+                    <span>{mission.workers.filter((worker) => worker.state === "done").length} of {mission.workers.length} workstreams finished</span>
+                    {mission.status === "synthesizing" && <span className="text-span-workflow">Lead is combining the results</span>}
+                    {mission.workers.some((worker) => worker.state === "waiting") && <span>{mission.workers.filter((worker) => worker.state === "waiting").length} waiting on earlier work</span>}
+                  </div>
+                  <progress className="task-progress h-1.5 w-full overflow-hidden rounded-full" value={mission.workers.filter((worker) => worker.state === "done").length} max={mission.workers.length} aria-label="Finished workstreams" />
+                </div>
+              )}
+              <div className="grid grid-cols-1">
+                {members.map((a) => (
+                  <AgentChip key={a.id} agent={a} />
+                ))}
+              </div>
+            </Section>
+          )}
+
+            </aside>
+          </div>
+        ) : (
+        <div className="mx-auto flex max-w-4xl flex-col gap-6 px-4 py-5 sm:px-6">
           {/* What needs you comes first */}
           {(task.needs.some((n) => n.type === "approval") || mission?.status === "awaiting_approval") && (
             <Section title="Needs you" accent>
@@ -254,16 +305,11 @@ function TaskStory({ task, embedded }: { task: TaskView; embedded: boolean }) {
             </Section>
           )}
 
-          {task.kind === "incident" && incident && (
-            <div className="-mx-4 rounded-xl ring-1 ring-foreground/10 [&>section]:max-h-none [&>section]:border-t-0">
-              <FindingsPanel incident={incident} />
-            </div>
-          )}
-
           {task.kind === "work" && (task.result || task.resultAgentId) && (task.status === "ready" || task.status === "done" || task.status === "failed") && <ResultSection task={task} />}
 
           <ActivityLink task={task} members={members} />
         </div>
+        )}
       </div>
     </article>
   );
@@ -271,8 +317,8 @@ function TaskStory({ task, embedded }: { task: TaskView; embedded: boolean }) {
 
 function Section({ title, accent = false, children }: { title: string; accent?: boolean; children: React.ReactNode }) {
   return (
-    <section className={cn(accent && "rounded-xl border border-span-http/40 bg-span-http/5 p-4")}>
-      <h2 className={cn("mb-2 text-[12px] font-medium tracking-wide text-muted-foreground uppercase", accent && "text-span-http")}>{title}</h2>
+    <section>
+      <h2 className={cn("mb-3 border-b border-border pb-2 text-[15px] font-semibold", accent && "border-span-http text-span-http")}>{title}</h2>
       {children}
     </section>
   );
@@ -315,9 +361,9 @@ function AgentChip({ agent }: { agent: AgentView }) {
   const now = useNow(250, !!agent.startsAt);
   const status = STATUS_STYLE[agent.status];
   return (
-    <div className="flex min-w-0 items-start gap-3 rounded-lg border border-border px-3 py-2.5 transition-colors hover:bg-accent">
+    <div className="flex min-w-0 items-start gap-3 border-b border-border py-2.5 transition-colors last:border-b-0 hover:bg-accent">
       <button className="flex min-w-0 flex-1 items-start gap-3 rounded text-left focus-visible:outline-2 focus-visible:outline-ring" onClick={() => setFocus(agent.id)} aria-label={`Open ${agentName(agent)}`}>
-        <span className="grid size-7 shrink-0 place-items-center rounded-md bg-secondary font-heading text-sm" title={`Say “${agent.id}” to address it`}>
+        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-secondary font-mono text-[12px]" title={`Say “${agent.id}” to address it`}>
           {agent.id}
         </span>
         <span className="min-w-0 flex-1">

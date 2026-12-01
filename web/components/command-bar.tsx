@@ -102,7 +102,7 @@ export function CommandBar({ simple = false }: { simple?: boolean }) {
     <div className="shrink-0">
       <div
         className={cn(
-          "rounded-2xl bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-12px_rgba(0,0,0,0.12)] ring-1 ring-foreground/10 transition-shadow focus-within:ring-foreground/25",
+          "rounded-2xl bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-12px_rgba(0,0,0,0.12)] ring-1 ring-border transition-shadow focus-within:ring-foreground/25",
         )}
       >
         <Confirmation />
@@ -181,7 +181,7 @@ export function CommandBar({ simple = false }: { simple?: boolean }) {
           </Tooltip>
             </>
           )}
-          <Button size="icon" className="shrink-0 rounded-xl" onClick={submit} disabled={!canSend} aria-label="Send">
+          <Button size="icon" className="shrink-0 rounded-md disabled:bg-secondary disabled:text-muted-foreground disabled:opacity-100" onClick={submit} disabled={!canSend} aria-label="Send">
             <ArrowUp />
           </Button>
         </div>

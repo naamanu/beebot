@@ -11,7 +11,7 @@ export function ApprovalCard({ approval, compact = false, label }: { approval: A
   // Compact: one line, so the buttons stay visible in a small live card.
   if (compact) {
     return (
-      <div className="flex items-center gap-2 rounded-lg border border-span-http/50 bg-span-http/10 px-2.5 py-1.5" title={approval.summary}>
+      <div className="flex items-center gap-2 rounded-r-md border-l-[3px] border-span-http bg-span-http/8 px-2.5 py-1.5" title={approval.summary}>
         <ShieldAlert className="size-4 shrink-0 text-span-http" />
         <span className="min-w-0 flex-1 truncate text-[12.5px]">{approval.summary}</span>
         <Button size="xs" disabled={!connected} onClick={() => send({ type: "approval", id: approval.id, decision: "approve" })}>
@@ -24,7 +24,7 @@ export function ApprovalCard({ approval, compact = false, label }: { approval: A
     );
   }
   return (
-    <div className={cn("flex flex-col gap-2 rounded-lg border border-span-http/50 bg-span-http/10", compact ? "p-2.5" : "p-3")}>
+    <div className={cn("flex flex-col gap-2 rounded-r-md border-l-[3px] border-span-http bg-span-http/8", compact ? "p-2.5" : "p-3")}>
       <p className="flex items-start gap-2 text-[13px] leading-snug">
         <ShieldAlert className="mt-0.5 size-4 shrink-0 text-span-http" />
         <span>
@@ -38,7 +38,7 @@ export function ApprovalCard({ approval, compact = false, label }: { approval: A
         <Button size="sm" variant="outline" disabled={!connected} onClick={() => send({ type: "approval", id: approval.id, decision: "deny" })}>
           <X data-icon="inline-start" /> Deny
         </Button>
-        {!compact && <span className="ml-auto text-xs text-muted-foreground">or say “approve” · press A / D</span>}
+        {!compact && <span className="ml-auto text-xs text-muted-foreground">press A / D</span>}
       </div>
     </div>
   );

@@ -73,7 +73,7 @@ export function TopBar() {
             aria-current={active ? "page" : undefined}
             className={cn(
               "rounded-md px-2.5 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring",
-              active && "bg-card text-foreground shadow-sm ring-1 ring-foreground/10",
+              active && "bg-card text-foreground shadow-sm ring-1 ring-border",
             )}
           >
             {label}

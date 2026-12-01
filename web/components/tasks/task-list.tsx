@@ -75,7 +75,7 @@ export function TaskList({ tasks }: { tasks: TaskView[] }) {
       </select>
       <Button variant="outline" size="icon-lg" onClick={newTask} aria-label="New task"><Plus /></Button>
     </div>
-    <nav className="hidden min-h-0 w-64 shrink-0 flex-col overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10 md:flex xl:w-72" aria-label="Tasks">
+    <nav className="hidden min-h-0 w-64 shrink-0 flex-col overflow-hidden rounded-xl bg-card ring-1 ring-border md:flex xl:w-72" aria-label="Tasks">
       <div className="flex items-center justify-between border-b border-border px-3 py-2.5">
         <h2 className="pl-1 text-base">Tasks <span className="ml-1 font-mono text-xs text-muted-foreground">{tasks.length}</span></h2>
         <Button size="sm" variant={selected === null ? "default" : "outline"} onClick={newTask}>
@@ -104,7 +104,7 @@ export function TaskList({ tasks }: { tasks: TaskView[] }) {
           if (!items.length) return null;
           return (
             <section key={g.label} className="mb-3">
-              <h3 className={cn("px-2 pb-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase", g.label === "Needs you" && "text-span-http")}>
+              <h3 className={cn("px-2 pb-1 text-[13px] font-semibold text-muted-foreground", g.label === "Needs you" && "text-span-http")}>
                 {g.label} · {items.length}
               </h3>
               <ul className="flex flex-col gap-0.5">
