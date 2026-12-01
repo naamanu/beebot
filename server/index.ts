@@ -8,6 +8,7 @@ import { WebSocketServer, type WebSocket } from "ws";
 import { ZodError } from "zod";
 import { ControlAccess } from "./access.ts";
 import { Agent, type AgentSnapshot } from "./agents.ts";
+import { approvalConflict, type ActionRequest } from "./incident/approval-guard.ts";
 import { IncidentCommander } from "./incident/commander.ts";
 import { INCIDENT_ROLES } from "./incident/incident.ts";
 import { Jamie, type JamieMeeting } from "./incident/jamie.ts";
@@ -17,24 +18,21 @@ import { Mission, fallbackTitle, type SpawnRequest } from "./missions/mission.ts
 import { shortTitle } from "./missions/title.ts";
 import { recoverAgent, recoverMission } from "./missions/recovery.ts";
 import { buildTasks } from "./tasks.ts";
-import { OperatorInput } from "./operator.ts";
 import { writeJsonAtomic } from "./persistence.ts";
 import { clientMessageSchema, HttpError, parseJson, previewSchema } from "./protocol.ts";
-import { Reson8Turns } from "./reson8.ts";
 import { Router, clarifyingQuestion } from "./router.ts";
 import { RuleBook } from "./rules.ts";
 import { Telemetry } from "./telemetry.ts";
 import type { Approval, Decision, MissionView, OutputFile, RouteVerdict, RunStatus, ServerMsg, Template, Upload } from "./types.ts";
 import { DEFAULT_TASKS, addScratchDir, addWorktree, createRun, nextAgentId, repoFiles, type Run } from "./workspace.ts";
+import { modelFor, modelSummary } from "./models.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = Number(process.env.PORT ?? 8787);
-const AGENT_MODEL = process.env.AGENT_MODEL || "claude-opus-5-5";
-const ROUTER_MODEL = process.env.ROUTER_MODEL || "claude-haiku-5-5";
 const ROUTER_VOTES = Number(process.env.ROUTER_VOTES || 5);
 
-const DATA = process.env.CONTROL_TOWER_DATA_DIR ?? join(ROOT, "data");
-const WORK = process.env.CONTROL_TOWER_WORK_DIR ?? ROOT;
+const DATA = process.env.WAGGLE_DATA_DIR ?? join(ROOT, "data");
+const WORK = process.env.WAGGLE_WORK_DIR ?? ROOT;
 const SESSION_FILE = join(DATA, "session.json");
 const UPLOADS = join(DATA, "uploads");
 const UNDO_MS = 2000; // a new agent can be cancelled for this long before it starts
@@ -45,10 +43,10 @@ const rules = new RuleBook(join(DATA, "rules.json"));
 const telemetry = new Telemetry(join(DATA, "telemetry.db"));
 const incidents = new IncidentStore(join(DATA, "incidents.db"));
 telemetry.onChange(() => broadcast({ type: "telemetry" }));
-const router = new Router(ROUTER_MODEL, ROUTER_VOTES);
+const router = new Router(modelFor("router"), ROUTER_VOTES);
 const jamie = new Jamie(process.env.JAMIE_API_KEY);
 const clients = new Set<WebSocket>();
-const access = new ControlAccess(process.env.CONTROL_TOWER_UI_ORIGINS?.split(",").map((origin) => origin.trim()).filter(Boolean));
+const access = new ControlAccess(process.env.WAGGLE_UI_ORIGINS?.split(",").map((origin) => origin.trim()).filter(Boolean));
 let session = new AbortController();
 
 let run: Run | null = null;
@@ -159,10 +157,11 @@ function makeAgent(
     template: t === "general" ? "general" : "coding",
     incident: commander.incident && role && !mission ? { incident: commander.incident, role } : undefined,
     onApproval: (agent, approval) => onApproval(agent, approval),
+    guard: (agent, request) => approvalGuard(agent, request),
     id,
     task,
     cwd,
-    model: AGENT_MODEL,
+    model: modelFor("agent"),
     restore,
     telemetry,
     workspace: run?.dir ?? "",
@@ -348,7 +347,7 @@ function createMission(request: string, template: "general" | "coding", files: A
         broadcast(state());
         save();
       },
-      speak: (text) => { if (!signal.aborted) broadcast({ type: "speak", text }); },
+      announce: (text) => { if (!signal.aborted) broadcast({ type: "announce", text }); },
     },
   );
   missions = [mission, ...missions];
@@ -410,12 +409,21 @@ function cancelStart(id: string): void {
 function onApproval(agent: Agent, approval: Approval | null): void {
   if (approval) {
     commander.incident?.log("approval", `Requested: ${approval.summary}`, agentLabel(agent));
-    // Keep the spoken prompt short: the full text is on screen.
-    const spoken = approval.tool === "post_status_update" ? "post a status page update" : approval.summary.toLowerCase();
+    // Keep the prompt short: the full text is on the approval card.
+    const action = approval.tool === "post_status_update" ? "post a status page update" : approval.summary.toLowerCase();
     const who = agent.view().role ? `${agent.view().role}, agent ${agent.id},` : `Agent ${agent.id}`;
-    broadcast({ type: "speak", text: `${who} wants to ${spoken}. Approve?` });
+    broadcast({ type: "announce", text: `${who} wants to ${action}. Approve?` });
   }
   broadcast(state());
+}
+
+// One request per action: refuse a twin of a pending request, or a rollback
+// this incident already applied, before it reaches the operator.
+function approvalGuard(agent: Agent, request: ActionRequest): string | null {
+  const pending = agents.flatMap((a) => (a !== agent && a.approval ? [{ tool: a.approval.tool, input: a.approval.input, by: agentLabel(a) }] : []));
+  const conflict = approvalConflict(request, pending, (id) => commander.incident?.rolledBack(id));
+  if (conflict) commander.incident?.log("approval", `Duplicate request from ${agentLabel(agent)} not sent to you: ${conflict.split(". ")[0]}.`, "waggle");
+  return conflict;
 }
 
 function decideApproval(agent: Agent, decision: "approve" | "deny", by: string, note?: string): void {
@@ -472,7 +480,7 @@ async function routeAndApply(utterance: string, focused: string | null, opts: He
     pendingClarification = { utterance: pendingClarification?.utterance ?? utterance, question };
     remember({ verdict, question });
     broadcast({ type: "verdict", verdict });
-    broadcast({ type: "speak", text: question });
+    broadcast({ type: "announce", text: question });
     return;
   }
 
@@ -493,11 +501,11 @@ async function apply(v: RouteVerdict, opts: HearOptions, signal: AbortSignal): P
   const scoped = task ? agents.filter((a) => task.agentIds.includes(a.id)) : agents;
   if (v.intent === "incident") {
     if (v.incidentAction === "declare") commander.declare(v.instruction || "Production incident");
-    else if (v.incidentAction === "stand_down") commander.standDown("commander (voice)");
-    else if (v.incidentAction !== "none") commander.setStatus(v.incidentAction, "commander (voice)");
+    else if (v.incidentAction === "stand_down") commander.standDown("commander");
+    else if (v.incidentAction !== "none") commander.setStatus(v.incidentAction, "commander");
     return;
   }
-  // An answer to work the tower suggested.
+  // An answer to work Waggle suggested.
   if (v.target === "proposal") {
     if (v.intent === "approve") commander.acceptProposal(null);
     else if (v.intent === "stop") commander.dismissProposal(null);
@@ -511,13 +519,13 @@ async function apply(v: RouteVerdict, opts: HearOptions, signal: AbortSignal): P
     else decidePlan(missionId, "revise", v.instruction || v.utterance);
     return;
   }
-  // A question about the work: answer out loud, leave the agents alone.
+  // A question about the work: answer it, leave the agents alone.
   if (v.intent === "report") {
     // No single agent named (or "new"/"none"): report on everyone in view.
     const named = scoped.filter((a) => a.id === v.target);
     const asked = named.length ? named : scoped;
     const text = await router.report(v.utterance, asked.map((a) => a.view()), signal);
-    if (!signal.aborted) broadcast({ type: "speak", text });
+    if (!signal.aborted) broadcast({ type: "announce", text });
     return;
   }
   commander.incident?.log("instruction", `“${v.utterance}” → ${v.intent} ${v.target === "all" ? "all agents" : `agent ${v.target}`}`, "commander");
@@ -526,7 +534,7 @@ async function apply(v: RouteVerdict, opts: HearOptions, signal: AbortSignal): P
   if ((v.intent === "approve" || v.intent === "stop") && waiting.length) {
     for (const a of waiting) {
       a.traceRouter(v);
-      decideApproval(a, v.intent === "approve" ? "approve" : "deny", "commander (voice)", v.intent === "stop" ? v.instruction : undefined);
+      decideApproval(a, v.intent === "approve" ? "approve" : "deny", "commander", v.intent === "stop" ? v.instruction : undefined);
     }
     broadcast(state());
     return;
@@ -578,25 +586,6 @@ async function apply(v: RouteVerdict, opts: HearOptions, signal: AbortSignal): P
   save();
 }
 
-// Words worth biasing the speech model toward.
-function phrases(): string[] {
-  const numbers = ["one", "two", "three", "four", "five", "six", "seven", "eight"].slice(0, Math.max(agents.length, 4));
-  return [
-    ...numbers.map((n) => `agent ${n}`),
-    "all agents",
-    "new agent",
-    "new task",
-    "stop",
-    "ship it",
-    "from now on",
-    "declare an incident",
-    "roll back",
-    "approve",
-    "mitigated",
-    "resolved",
-  ];
-}
-
 const RUN_STATUSES = new Set<RunStatus>(["running", "success", "error", "stopped", "interrupted"]);
 
 // Read-only JSON API for the Runs page.
@@ -615,7 +604,7 @@ const http = createServer((req, res) => {
     return access.bootstrap(req, res) ? json(200, { ok: true }) : json(403, { error: "Session bootstrap requires a trusted local request." });
   }
   if (url.pathname.startsWith("/api/") && !access.authenticated(req)) {
-    return json(401, { error: "Open the Control Tower UI to establish a local session." });
+    return json(401, { error: "Open the Waggle UI to establish a local session." });
   }
   if (url.pathname === "/api/uploads" || url.pathname === "/api/preview" || url.pathname.startsWith("/api/agents/")) {
     void workApi(req, res, url, json).catch(fail);
@@ -645,7 +634,7 @@ const http = createServer((req, res) => {
     return detail ? json(200, detail) : json(404, { error: "run not found" });
   }
   res.writeHead(200, { "content-type": "text/plain" });
-  res.end("Control Tower server. Open the web UI at http://localhost:5173\n");
+  res.end("Waggle server. Open the web UI at http://localhost:5173\n");
   } catch (error) { fail(error); }
 });
 
@@ -658,17 +647,11 @@ const wss = new WebSocketServer({
 
 wss.on("connection", (ws) => {
   clients.add(ws);
-  let mic: Reson8Turns | null = null;
-  const drainingMics = new Set<Reson8Turns>();
-  const operator = new OperatorInput();
+  let focused: string | null = null; // the agent this tab has open
   const send = (m: ServerMsg) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(m)); };
   send(state());
 
-  ws.on("message", (data, isBinary) => {
-    if (isBinary) {
-      mic?.send(data as Buffer);
-      return;
-    }
+  ws.on("message", (data) => {
     try {
     const msg = clientMessageSchema.parse(parseJson(data.toString()));
     switch (msg.type) {
@@ -681,61 +664,10 @@ wss.on("connection", (ws) => {
         break;
       case "say":
         if (msg.text.trim())
-          hear(msg.text.trim(), operator.focused, { template: msg.template, files: resolveUploads(msg.attachments), plan: msg.plan, taskId: msg.taskId });
-        break;
-      case "command_context":
-        operator.context = msg.context;
-        break;
-      case "mic":
-        if (msg.on && !mic) {
-          const key = process.env.RESON8_API_KEY;
-          if (!key) {
-            send({ type: "mic_state", status: "error", error: "Voice is unavailable: RESON8_API_KEY is not set in .env." });
-            break;
-          }
-          send({ type: "mic_state", status: "connecting" });
-          let signal = session.signal;
-          const captureTurn = () => { operator.beginVoiceTurn(); return operator.endVoiceTurn(); };
-          let turn = captureTurn();
-          const current = new Reson8Turns(key, phrases(), {
-            onReady: () => { if (mic === current) send({ type: "mic_state", status: "listening" }); },
-            onClose: () => {
-              drainingMics.delete(current);
-              if (mic !== current) return;
-              mic = null;
-              send({ type: "mic_state", status: "stopped" });
-            },
-            onTurnStart: () => { signal = session.signal; turn = captureTurn(); },
-            onInterim: (text) => { if (!signal.aborted) send({ type: "transcript", text, final: false }); },
-            onTurn: (text) => {
-              if (signal.aborted || ws.readyState !== ws.OPEN) return;
-              send({ type: "transcript", text, final: true });
-              if (turn.context.uploading) {
-                send({ type: "notice", level: "error", text: "Wait for the file uploads to finish, then repeat the instruction." });
-                return;
-              }
-              hear(text, turn.focused, { template: turn.context.template, plan: turn.context.plan, taskId: turn.context.taskId, files: resolveUploads(turn.context.attachments) });
-            },
-            onError: (error) => {
-              drainingMics.delete(current);
-              if (mic && mic !== current) return;
-              mic = null;
-              send({ type: "mic_state", status: "error", error });
-            },
-          }, process.env.RESON8_TURNS_URL);
-          mic = current;
-        } else if (!msg.on && mic) {
-          drainingMics.add(mic);
-          mic.close();
-          mic = null;
-          send({ type: "mic_state", status: "stopped" });
-        }
+          hear(msg.text.trim(), focused, { template: msg.template, files: resolveUploads(msg.attachments), plan: msg.plan, taskId: msg.taskId });
         break;
       case "focus":
-        operator.focused = msg.id;
-        break;
-      case "select_task":
-        operator.context.taskId = msg.id;
+        focused = msg.id;
         break;
       case "direct": {
         // Typed straight into an open agent: no routing needed.
@@ -806,17 +738,8 @@ wss.on("connection", (ws) => {
     }
   });
 
-  const abortMics = () => {
-    mic?.abort();
-    mic = null;
-    for (const current of drainingMics) current.abort();
-    drainingMics.clear();
-  };
-  ws.on("error", abortMics);
-
   ws.on("close", () => {
     clients.delete(ws);
-    abortMics();
   });
 });
 
@@ -958,9 +881,8 @@ commander.startWatching();
 
 http.listen(PORT, "127.0.0.1", () => {
   const address = http.address();
-  console.log(`Control Tower server on 127.0.0.1:${typeof address === "object" ? address?.port : PORT}  (agents: ${AGENT_MODEL}, router: ${ROUTER_MODEL} × ${ROUTER_VOTES} votes, production: ${production.label})`);
-  if (!process.env.ANTHROPIC_API_KEY) console.warn("⚠ ANTHROPIC_API_KEY is not set in .env");
-  if (!process.env.RESON8_API_KEY) console.warn("⚠ RESON8_API_KEY is not set in .env (typed input still works)");
+  console.log(`Waggle server on 127.0.0.1:${typeof address === "object" ? address?.port : PORT}  (models: ${modelSummary()}; router × ${ROUTER_VOTES} votes; production: ${production.label})`);
+  if (!process.env.ANTHROPIC_API_KEY) console.log("ANTHROPIC_API_KEY not set: agents use your Claude Code login; the router, evidence review and postmortem use your `ant auth login` profile.");
 });
 
 // Save before exiting so a restart picks up exactly where we left off.

@@ -7,16 +7,16 @@ import { Dot } from "@/components/pill";
 import { ApprovalCard } from "@/components/incident/approval-card";
 import { useNow } from "@/hooks/use-now";
 import { EVENT_STYLE, STATUS_STYLE, agentName, currentAction, formatDuration, splitTool } from "@/lib/spans";
-import { useTower } from "@/lib/store";
+import { useWaggle } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
-// One agent's live stream in the tower: who it is, what it's doing now, and
+// One agent's live stream in Waggle: who it is, what it's doing now, and
 // its recent activity scrolling by. Glows when you steer it.
 export function LiveAgentCard({ agent }: { agent: AgentView }) {
-  const setFocus = useTower((s) => s.setFocus);
-  const send = useTower((s) => s.send);
-  const steeredAt = useTower((s) => s.steeredAt[agent.id] ?? 0);
-  const focused = useTower((s) => s.focused === agent.id);
+  const setFocus = useWaggle((s) => s.setFocus);
+  const send = useWaggle((s) => s.send);
+  const steeredAt = useWaggle((s) => s.steeredAt[agent.id] ?? 0);
+  const focused = useWaggle((s) => s.focused === agent.id);
   const live = agent.status === "working" || agent.status === "starting" || !!agent.startsAt;
   const now = useNow(1000, live);
   const [glow, setGlow] = useState(false);
@@ -34,7 +34,7 @@ export function LiveAgentCard({ agent }: { agent: AgentView }) {
   return (
     <article
       className={cn(
-        "relative flex min-h-0 flex-col overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10 transition-shadow duration-300",
+        "relative flex min-h-0 flex-col overflow-hidden rounded-xl bg-card ring-1 ring-border transition-shadow duration-300",
         agent.status === "blocked" && "ring-2 ring-span-http/70",
         glow && "shadow-[0_0_0_6px] shadow-span-http/20 ring-2 ring-span-http",
         focused && !glow && "ring-2 ring-foreground/40",
@@ -58,7 +58,7 @@ export function LiveAgentCard({ agent }: { agent: AgentView }) {
 
       {/* Now: the one line a controller needs at a glance */}
       <p className={cn("border-b border-border px-3.5 py-2 font-mono text-[12px] leading-snug", live ? "text-foreground" : "text-muted-foreground")}>
-        <span className="mr-1.5 text-[10.5px] tracking-wide text-muted-foreground uppercase">now</span>
+        <span className="mr-1.5 text-[12px] text-muted-foreground">now</span>
         <span className="break-words">{currentAction(agent) || "…"}</span>
       </p>
 

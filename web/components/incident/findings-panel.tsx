@@ -2,12 +2,12 @@ import { AnimatePresence, motion } from "motion/react";
 import type { IncidentView } from "../../../server/types.ts";
 import { Dot } from "@/components/pill";
 import { ApprovalCard } from "./approval-card";
-import { useTower } from "@/lib/store";
+import { useWaggle } from "@/lib/store";
 
 // The commander's side panel during an incident: pending approvals first,
 // then what the investigators have found.
 export function ApprovalsPanel() {
-  const agents = useTower((s) => s.agents);
+  const agents = useWaggle((s) => s.agents);
   const waiting = agents.filter((a) => a.approval);
   if (waiting.length === 0) return null;
   return (
@@ -30,7 +30,7 @@ const ROLE_DOT: Record<string, string> = {
 export function FindingsPanel({ incident }: { incident: IncidentView }) {
   return (
     <section className="max-h-[40%] min-h-0 overflow-y-auto border-t border-border p-4 [scrollbar-width:thin]">
-      <h3 className="mb-2 text-sm text-muted-foreground">Findings</h3>
+      <h3 className="mb-3 border-b border-border pb-2 text-[15px] font-semibold">Findings</h3>
       {incident.findings.length === 0 ? (
         <p className="text-[13px] text-muted-foreground">Investigators record what they find here.</p>
       ) : (

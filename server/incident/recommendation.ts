@@ -4,6 +4,7 @@ import { z } from "zod";
 import { estimateCost } from "../pricing.ts";
 import type { IncidentDecision, IncidentRecommendation, IncidentView } from "../types.ts";
 import type { Deploy } from "../production/source.ts";
+import { modelFor } from "../models.ts";
 
 // Deliberately accepts public evidence only. No simulator, cause flag, known
 // culprit, or "broken" state can enter the model request through this boundary.
@@ -50,7 +51,7 @@ export const reviewFindings: EvidenceReviewer = async (evidence, signal) => {
     decision: { action: "investigate", deployId: null, reason: "The investigators have not recorded any findings.", findingIds: [], missingEvidence: ["Record log signatures, metric changes, and relevant deploy diffs before recommending a production change."] },
     costUsd: 0,
   };
-  const model = process.env.ROUTER_MODEL || "claude-haiku-5-5";
+  const model = modelFor("review");
   const client = new Anthropic();
   const response = await client.messages.parse({
     model,

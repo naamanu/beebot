@@ -1,11 +1,11 @@
 import { CheckCircle2, Loader2, RotateCcw } from "lucide-react";
 import type { IncidentView } from "../../../server/types.ts";
 import { Button } from "@/components/ui/button";
-import { useTower } from "@/lib/store";
+import { useWaggle } from "@/lib/store";
 
 export function RecommendationPanel({ incident }: { incident: IncidentView }) {
-  const connected = useTower((s) => s.connected);
-  const send = useTower((s) => s.send);
+  const connected = useWaggle((s) => s.connected);
+  const send = useWaggle((s) => s.send);
   const review = incident.recommendation;
   if (incident.skippedInvestigation) return (
     <section role="status" aria-label="Deferred investigation checks" className="rounded-xl border border-span-http/40 bg-span-http/5 p-4 text-sm">
@@ -48,7 +48,7 @@ export function RecommendationPanel({ incident }: { incident: IncidentView }) {
               <ul className="mt-1 list-disc space-y-1 pl-5 text-muted-foreground">
                 {decision.missingEvidence.map((item) => <li key={item}>{item}</li>)}
               </ul>
-              <p className="mt-3 text-muted-foreground">Tell an investigator what to check next. The tower reviews again when new findings arrive.</p>
+              <p className="mt-3 text-muted-foreground">Tell an investigator what to check next. Waggle reviews again when new findings arrive.</p>
               {incident.canSkipInvestigation && <div className="mt-4 flex flex-wrap items-center gap-3">
                 <SkipInvestigationButton incidentId={incident.id} />
                 <p className="max-w-md text-xs text-muted-foreground">Close the investigation, reset simulated services to healthy and generate the postmortem. Open questions stay documented. The demo reset is recorded separately from agent fixes.</p>
@@ -62,8 +62,8 @@ export function RecommendationPanel({ incident }: { incident: IncidentView }) {
 }
 
 export function SkipInvestigationButton({ incidentId }: { incidentId: string }) {
-  const connected = useTower((s) => s.connected);
-  const send = useTower((s) => s.send);
+  const connected = useWaggle((s) => s.connected);
+  const send = useWaggle((s) => s.send);
   return (
     <Button variant="outline" size="sm" disabled={!connected} title="Reset simulated services to healthy and generate a postmortem with open questions preserved" onClick={() => send({ type: "skip_investigation", incidentId })}>
       <CheckCircle2 data-icon="inline-start" /> Skip checks and finish

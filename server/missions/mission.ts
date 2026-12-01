@@ -16,7 +16,7 @@ export interface SpawnRequest {
 export interface MissionHooks {
   spawn: (mission: Mission, req: SpawnRequest) => string; // returns the new agent id
   changed: () => void;
-  speak: (text: string) => void;
+  announce: (text: string) => void;
   stop?: (agentId: string, reason: string) => void;
 }
 
@@ -120,7 +120,7 @@ export class Mission {
       this.allocation = data;
       this.workers = data.workstreams.map((stream) => ({ stream, agentId: null, state: "waiting" as const }));
       const n = data.workstreams.length;
-      this.hooks.speak(`Plan approved. Using ${n} agent${n === 1 ? "" : "s"}${data.synthesis ? " and a lead to combine their work" : ""}.`);
+      this.hooks.announce(`Plan approved. Using ${n} agent${n === 1 ? "" : "s"}${data.synthesis ? " and a lead to combine their work" : ""}.`);
       this.set("running");
       this.startRunnable();
     } catch (err) {
@@ -151,7 +151,7 @@ export class Mission {
       this.leadState = ok ? "done" : "error";
       if (ok) this.set("ready");
       else this.fail(new Error("The lead failed to combine the results."));
-      this.hooks.speak(ok ? "The lead has combined the results. Ready for your review." : "The lead hit an error.");
+      this.hooks.announce(ok ? "The lead has combined the results. Ready for your review." : "The lead hit an error.");
       return;
     }
     const w = this.workers.find((x) => x.agentId === agentId);
@@ -175,7 +175,7 @@ export class Mission {
       this.costUsd += costUsd;
       this.plan = data;
       this.set("awaiting_approval");
-      this.hooks.speak(`Plan ready: ${data.steps.length} steps. Approve it, or tell me what to change.`);
+      this.hooks.announce(`Plan ready: ${data.steps.length} steps. Approve it, or tell me what to change.`);
     } catch (err) {
       if (this.isCurrent(operation)) this.fail(err);
     } finally {
@@ -241,7 +241,7 @@ export class Mission {
     } else if (!this.leadAgentId) {
       const failed = this.workers.some((w) => w.state === "error");
       this.set(failed ? "failed" : "ready");
-      this.hooks.speak(failed ? "The task finished with errors." : "All workstreams are done. Review the result and mark the task done.");
+      this.hooks.announce(failed ? "The task finished with errors." : "All workstreams are done. Review the result and mark the task done.");
     }
   }
 

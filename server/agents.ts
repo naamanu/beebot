@@ -70,6 +70,9 @@ export interface AgentOptions {
   // Incident agents use the shopfront tools instead of a code checkout.
   incident?: { incident: Incident; role: string };
   onApproval?: (agent: Agent, approval: Approval | null) => void;
+  // Refuses a risky action before it reaches the operator, e.g. one another
+  // agent already asked for. Returns the reason, told to the agent, or null.
+  guard?: (agent: Agent, request: { tool: string; input: Record<string, unknown> }) => string | null;
   onFinished?: (id: string, ok: boolean) => void;
   onStatus?: (id: string, status: AgentStatus) => void;
   runQuery?: typeof query;
@@ -273,7 +276,7 @@ export class Agent {
           type: "preset",
           preset: "claude_code",
           append:
-            `You are agent ${this.id}, a general-purpose agent supervised live by a human operator who speaks instructions; ` +
+            `You are agent ${this.id}, a general-purpose agent supervised live by a human operator who sends instructions; ` +
             `messages starting with [Operator] are from them and take priority. Work only inside your current directory. ` +
             `Files the operator attached are in ./inputs. Put every deliverable in ./outputs: a report as outputs/report.md ` +
             `(lead with the answer), charts as PNG or SVG, tables as CSV. The operator sees ./outputs, not your scratch files. ` +
@@ -292,7 +295,7 @@ export class Agent {
         type: "preset",
         preset: "claude_code",
         append:
-          `You are agent ${this.id}, one of several coding agents supervised live by a human operator who speaks instructions. ` +
+          `You are agent ${this.id}, one of several coding agents supervised live by a human operator who sends instructions. ` +
           `Work only inside your current directory. Messages starting with [Operator] come from that human: follow them immediately, ` +
           `even if it means abandoning your current approach. Keep progress notes to one short sentence.` +
           this.opts.rules(),
@@ -305,10 +308,16 @@ export class Agent {
     if (this.closed || signal.aborted) return Promise.resolve({ behavior: "deny", message: "The agent was stopped." });
     if (this.pending) return Promise.resolve({ behavior: "deny", message: "Another action is already waiting for approval. Wait for its decision before requesting another." });
     if (!RISKY_TOOLS.has(toolName)) return Promise.resolve({ behavior: "deny", message: `${toolName} is not available in this incident.` });
+    const tool = toolName.replace(`mcp__${MCP_NAME}__`, "");
+    const conflict = this.opts.guard?.(this, { tool, input });
+    if (conflict) {
+      this.log("approval", `Not requested: ${describeAction(toolName, input)}. ${conflict}`, "working");
+      return Promise.resolve({ behavior: "deny", message: conflict });
+    }
     const approval: Approval = {
       id: randomUUID(),
       agentId: this.id,
-      tool: toolName.replace(`mcp__${MCP_NAME}__`, ""),
+      tool,
       summary: describeAction(toolName, input),
       input,
       at: Date.now(),

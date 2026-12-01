@@ -1,6 +1,6 @@
 import { createSdkMcpServer, tool } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
-import type { IncidentStatus, IncidentView, SkippedInvestigation, TimelineEntry } from "../types.ts";
+import { FINDING_KINDS, type FindingKind, type IncidentStatus, type IncidentView, type SkippedInvestigation, type TimelineEntry } from "../types.ts";
 import { isRecovered } from "../tasks.ts";
 import { Jamie, SAMPLE_PAST_INCIDENTS } from "./jamie.ts";
 import { assertMetric, assertService, type ActionResult, type Deploy, type Point, type ProductionSource, type StatusPost } from "../production/source.ts";
@@ -50,9 +50,9 @@ export const INCIDENT_ROLES: IncidentRole[] = [
 export function incidentPrompt(role: string): string {
   return [
     `You are the ${role} investigator in a live production incident at Shopfront, an online store.`,
-    "A human incident commander supervises you by voice; messages starting with [Operator] are from them.",
+    "A human incident commander supervises you live; messages starting with [Operator] are from them.",
     `Use the ${MCP_NAME} tools to inspect production. You have no shell or file access, and none is needed.`,
-    "Record each solid finding with add_finding (one sentence, with evidence) and read_findings to build on your teammates' work.",
+    "Record each solid finding with add_finding (one sentence, with evidence, and its kind: evidence, ruled_out, impact or open_question) and read_findings to build on your teammates' work.",
     "Search past incidents early: history often repeats.",
     "Timing alone does not prove a deploy caused the outage. Check the failure mechanism and consider external provider failures. Only propose a rollback when recorded evidence links the change to the failure; otherwise record what is missing and suggest the next checks.",
     "Rollbacks, restarts and status-page posts need the commander's approval: call the tool and it will wait for them. Say in one sentence why before you call it.",
@@ -65,6 +65,7 @@ export interface Finding {
   agentId: string;
   role: string;
   text: string;
+  kind?: FindingKind;
 }
 
 // Everything needed to show, resume or write up an incident after a restart.
@@ -91,7 +92,7 @@ export interface IncidentRecord {
 
 export interface IncidentOptions {
   declaredBy?: string;
-  detectedAt?: number | null; // first breaching sample, when the watchtower declared it
+  detectedAt?: number | null; // first breaching sample, when the watcher declared it
   restore?: IncidentRecord;
 }
 
@@ -115,6 +116,7 @@ export class Incident {
   deploys: Deploy[] = [];
   private services: string[] = [];
   private rolledBackAt: number | null = null; // a rollback this incident applied
+  private rollbacks = new Map<string, { at: number; by: string }>(); // deploy id → when and for whom
   private saved: Pick<IncidentRecord, "impactAt" | "fixAppliedAt"> | null = null;
   private refreshing: Promise<void> | null = null;
 
@@ -148,7 +150,7 @@ export class Incident {
     }
     this.id = `inc-${Date.now().toString(36)}`;
     this.declaredAt = Date.now();
-    this.log("declared", this.declaredBy === "watchtower" ? `Detected and declared by the watchtower: ${title}` : `Incident declared: ${title}`, this.declaredBy);
+    this.log("declared", this.declaredBy === "watcher" ? `Detected and declared by the watcher: ${title}` : `Incident declared: ${title}`, this.declaredBy);
   }
 
   log(kind: TimelineEntry["kind"], text: string, by: string, at = Date.now()): void {
@@ -202,11 +204,20 @@ export class Incident {
   }
 
   async rollback(deployId: string, by: string): Promise<ActionResult> {
-    const result = await this.source.rollback(deployId.replace("#", ""));
-    if (result.ok) this.rolledBackAt ??= Date.now();
+    const id = deployId.replace("#", "").trim();
+    const result = await this.source.rollback(id);
+    if (result.ok) {
+      this.rolledBackAt ??= Date.now();
+      if (!this.rollbacks.has(id)) this.rollbacks.set(id, { at: Date.now(), by });
+    }
     this.log("action", result.message, by);
     void this.refresh();
     return result;
+  }
+
+  // A rollback this incident applied, if any, for the approval guard.
+  rolledBack(deployId: string): { at: number; by: string } | undefined {
+    return this.rollbacks.get(deployId.replace("#", "").trim());
   }
 
   skipInvestigation(by: string): void {
@@ -338,6 +349,9 @@ export class Incident {
           { query: z.string() },
           async ({ query }) => {
             try {
+              // The sample history was written for the simulator's scenarios;
+              // on a real system it would be a misleading hint, not history.
+              if (!this.jamie.configured && !this.source.simulated) return text("No incident history is configured for this production (no Jamie key), so there are no past incidents to search.");
               const hits = this.jamie.configured ? await this.jamie.search(query) : sampleSearch(query);
               if (!hits.length) return text("No past incidents matched.");
               return text(hits.slice(0, 5).map((h) => `${h.meetingDate} · ${h.meetingTitle ?? "Untitled"}\n${h.text}`).join("\n\n"));
@@ -346,8 +360,11 @@ export class Incident {
             }
           },
         ),
-        tool("add_finding", "Record a finding for the whole incident team (one sentence, with evidence).", { finding: z.string() }, async ({ finding }) => {
-          this.findings.push({ at: Date.now(), agentId, role, text: finding });
+        tool("add_finding", "Record a finding for the whole incident team (one sentence, with evidence).", {
+          finding: z.string(),
+          kind: z.enum(FINDING_KINDS).optional().describe("evidence: points to the cause; ruled_out: eliminates a suspect; impact: who or what is affected; open_question: something unresolved"),
+        }, async ({ finding, kind }) => {
+          this.findings.push({ at: Date.now(), agentId, role, text: finding, ...(kind ? { kind } : {}) });
           this.log("finding", finding, by);
           return text("Recorded.");
         }),

@@ -35,7 +35,7 @@ function setup(t: TestContext, store = new IncidentStore(":memory:")) {
     startFollowUp: (item) => followUps.push(item),
   });
   t.after(() => commander.stop());
-  const spoken = () => messages.flatMap((m) => (m.type === "speak" ? [m.text] : []));
+  const spoken = () => messages.flatMap((m) => (m.type === "announce" ? [m.text] : []));
   return { commander, store, source, messages, spawned, followUps, spoken, setIdle: () => investigators.forEach((a) => (a.status = "idle")) };
 }
 
@@ -56,7 +56,7 @@ test("a second drill is refused while an incident is open", (t) => {
   assert.throws(() => commander.simulateOutage(), /Resolve or stand down/);
 });
 
-test("standing down resolves without a postmortem and disarms the watchtower", async (t) => {
+test("standing down resolves without a postmortem and disarms the watcher", async (t) => {
   const { commander, spoken } = setup(t);
   commander.declare("False alarm");
   commander.standDown("commander");

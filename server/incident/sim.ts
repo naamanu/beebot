@@ -248,7 +248,7 @@ export class ShopfrontSim {
     this.deploys.push({
       id: String(Math.max(...this.deploys.map((x) => Number(x.id))) + 1),
       service: d.service,
-      author: "control-tower",
+      author: "waggle",
       at: now,
       message: `Revert #${d.id}: ${d.message}`,
       diff: d.diff

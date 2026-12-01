@@ -4,10 +4,10 @@ import { Loader2, Mic, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useTower } from "@/lib/store";
+import { useWaggle } from "@/lib/store";
 
 export function JamieNotesControls() {
-  const incident = useTower((s) => s.incident);
+  const incident = useWaggle((s) => s.incident);
   const [meetingId, setMeetingId] = useState("");
   const meetings = useQuery({
     queryKey: ["jamie-meetings"],

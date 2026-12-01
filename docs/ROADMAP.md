@@ -11,13 +11,13 @@ simulator. Not a hosted multi-tenant SaaS.
       it. The Shopfront simulator is one adapter (`server/production/simulator.ts`);
       demo-only controls (inject outage, provider recovery, demo reset) are an
       optional `demo` capability, so real sources never pretend to have them.
-- [x] **Async-safe incident state.** The incident and watchtower poll the source
+- [x] **Async-safe incident state.** The incident and watcher poll the source
       and render from a cached snapshot, so slow HTTP backends never block the UI.
 - [x] **Incidents survive restarts.** Every incident is stored in
       `data/incidents.db` (SQLite). An incident open at shutdown comes back
       marked as interrupted (its investigators do not), and resolved incidents
       stay available with their postmortems via `/api/incidents`.
-- [x] **Split `server/index.ts`.** The incident lifecycle (watchtower, declare,
+- [x] **Split `server/index.ts`.** The incident lifecycle (watcher, declare,
       evidence review, fix and follow-up proposals, briefings, Jamie notes,
       postmortem, persistence) lives in `IncidentCommander`
       (`server/incident/commander.ts`) with explicit dependencies and its own
@@ -36,7 +36,7 @@ simulator. Not a hosted multi-tenant SaaS.
   previous SHA (approval still required).
 - `PRODUCTION_SOURCE=simulator|stack` selects the backend; the UI always shows
   which one is live and labels simulated data.
-- Generalise the watchtower from "checkout error rate" to configured SLO signals.
+- Generalise the watcher from "checkout error rate" to configured SLO signals.
 
 ## Phase 3 — Product polish
 

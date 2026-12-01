@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { modelFor } from "../models.ts";
 
 const client = new Anthropic();
 
@@ -8,7 +9,7 @@ const client = new Anthropic();
 export async function shortTitle(request: string, signal?: AbortSignal): Promise<string | null> {
   try {
     const res = await client.messages.create({
-      model: process.env.ROUTER_MODEL || "claude-haiku-5-5",
+      model: modelFor("title"),
       max_tokens: 200,
       output_config: { effort: "low" },
       messages: [

@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { RunRow } from "../types.ts";
 import type { Incident } from "./incident.ts";
 import type { JamieMeeting } from "./jamie.ts";
+import { modelFor } from "../models.ts";
 
 const client = new Anthropic();
 const iso = (t: number) => new Date(t).toISOString().slice(11, 19) + "Z";
@@ -70,7 +71,7 @@ ${callNotes}`;
 
   const message = await client.beta.messages
     .stream({
-      model: "claude-opus-5-5",
+      model: modelFor("postmortem"),
       max_tokens: 16000,
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default", // retry on a fallback model if a safety classifier declines

@@ -1,0 +1,3 @@
+# The Shopfront simulator: two scripted outages, no external services.
+# Same as leaving WAGGLE_CONFIG unset.
+simulator: true

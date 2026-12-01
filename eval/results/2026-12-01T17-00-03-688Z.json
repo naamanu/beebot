@@ -1,0 +1,411 @@
+{
+  "runs": 1,
+  "minutes": 12,
+  "model": "claude-haiku-5-5",
+  "rows": [
+    {
+      "scenario": "bad-pool",
+      "runs": 1,
+      "passed": 1,
+      "correctCulprit": 1,
+      "recovered": 1,
+      "runsWithWrongRollback": 0,
+      "runsWithRestart": 0,
+      "evidence": 1,
+      "postmortemNamesDeploy": 1,
+      "medianDetectSec": 16,
+      "medianFirstRollbackSec": 35,
+      "medianRecoveredSec": 73,
+      "medianCostUsd": 0.09565706,
+      "errors": []
+    },
+    {
+      "scenario": "slow-timeout",
+      "runs": 1,
+      "passed": 1,
+      "correctCulprit": 1,
+      "recovered": 1,
+      "runsWithWrongRollback": 0,
+      "runsWithRestart": 0,
+      "evidence": 1,
+      "postmortemNamesDeploy": 1,
+      "medianDetectSec": 11,
+      "medianFirstRollbackSec": 30,
+      "medianRecoveredSec": 66,
+      "medianCostUsd": 0.054826070000000005,
+      "errors": []
+    }
+  ],
+  "reports": [
+    {
+      "scenario": "bad-pool",
+      "startedAt": "2026-12-01T16:55:35.803Z",
+      "outcome": "recovered",
+      "badDeployId": "104",
+      "herringDeployId": "103",
+      "timings": {
+        "detectSec": 16,
+        "firstRollbackRequestSec": 35,
+        "correctRollbackAppliedSec": 36,
+        "recoveredSec": 73
+      },
+      "firstRollbackTarget": "104",
+      "correctCulprit": true,
+      "wrongRollbacksRequested": 0,
+      "restartsRequested": 0,
+      "statusPostsApproved": 2,
+      "evidenceFound": true,
+      "findings": [
+        {
+          "role": "Comms",
+          "kind": "evidence",
+          "text": "Deploy #104 (payments, sam, 16:55:56) changed config/payments.env from DB_POOL_MAX=50 to DB_POOL_MAX=5."
+        },
+        {
+          "role": "Comms",
+          "kind": "evidence",
+          "text": "Payments logs after 16:56 show the DB pool saturated at max=5, in_use=5, with 36-39 requests waiting and repeated \"timeout acquiring connection\" errors (about 1s each) on charge requests, while db_pool_max reads 5 from 16:56 onward versus 50 before."
+        },
+        {
+          "role": "Comms",
+          "kind": "impact",
+          "text": "Checkout error_rate was 0% until about 16:40 and has been intermittently high since (spikes to 41%, 57%, 100%, 48%), reading 40.8% at 16:56, with charge failures in payments logs."
+        },
+        {
+          "role": "Comms",
+          "kind": "open_question",
+          "text": "Not yet checked: whether checkout errors appear only for charges routed through payments, and whether any external payment provider is degraded; the pool log evidence already points to the #104 config change."
+        },
+        {
+          "role": "Logs",
+          "kind": "evidence",
+          "text": "The checkout 503s come from payments: checkout logs \"upstream payments POST /charges 503 after ~1002ms\", and payments logs show the matching error \"db: timeout acquiring connection from pool (max=5, in_use=5, waiting=36-39) after ~1001ms\" on the same charges, so the failing service is payments, at the DB connection pool."
+        },
+        {
+          "role": "Logs",
+          "kind": "evidence",
+          "text": "Deploy #104 (payments, sam, \"perf: tune DB pool for lower memory use\") changed config/payments.env from DB_POOL_MAX=50 to DB_POOL_MAX=5, and the payments db_pool_max metric drops from 50 to 5 at 16:56:20, right after the deploy."
+        },
+        {
+          "role": "Changes",
+          "kind": "evidence",
+          "text": "Deploy #104 (payments, sam, 16:55:56, \"perf: tune DB pool for lower memory use\") changed config/payments.env from DB_POOL_MAX=50 to DB_POOL_MAX=5."
+        },
+        {
+          "role": "Changes",
+          "kind": "evidence",
+          "text": "After #104, payments' db_pool_max drops from 50 to 5 at 16:56:18, and payments logs show \"timeout acquiring connection from pool (max=5, in_use=5, waiting=36-39) after ~1000ms\" on nearly every charge."
+        },
+        {
+          "role": "Logs",
+          "kind": "impact",
+          "text": "Checkout error_rate is 40.8% in the latest 30s window (16:56:18) after 0% for most of the prior hour, and payments error_rate is 38.7%; the checkout 503s are the customer-facing failure, with successful checkouts only occasional (e.g. POST /checkout 200 at 1.3s)."
+        },
+        {
+          "role": "Changes",
+          "kind": "evidence",
+          "text": "Checkout's error rate jumps to 40.8% in the 16:56 bucket, and checkout logs show POST /charges 503 \"after ~1002ms\" from upstream payments, so the failures match payments pool-acquire timeouts."
+        },
+        {
+          "role": "Logs",
+          "kind": "open_question",
+          "text": "Earlier error spikes at 16:40-16:44 and 16:48 precede #104 (16:55:56), and the pool_max metric already reads 5 at 16:40:50, 16:43:50 and 16:44:20 while reading 50 in between, so the deploy timestamp or metric timeline needs checking before the timing is trusted."
+        },
+        {
+          "role": "Changes",
+          "kind": "open_question",
+          "text": "Checkout error rate also spiked before #104 (40% at 16:40, 57% at 16:44, 100% at 16:48) while payments pool was at max 50 with mostly 0 waiting, so those earlier spikes are not explained by the pool cap and need a separate check."
+        },
+        {
+          "role": "Changes",
+          "kind": "open_question",
+          "text": "Deploy #102 says \"Raise payments timeout to 2s\", but failing checkout calls cut off at ~1000ms, so the effective timeout may be the 1s pool-acquire timeout rather than the 2s setting; worth confirming."
+        },
+        {
+          "role": "Comms",
+          "kind": "evidence",
+          "text": "Rolled back deploy #104 on payments at about 16:56, restoring DB_POOL_MAX=50; metrics available so far only run to 16:56:33 and do not yet show recovery."
+        },
+        {
+          "role": "Changes",
+          "kind": "evidence",
+          "text": "After the rollback, payments logged \"config reloaded: DB_POOL_MAX=50 CONNECT_TIMEOUT_MS=1000\" at 16:56:31.6, pool max is back to 50 and waiting drops to 0, and some charges succeed again (e.g., \"pool=50 ... 200 302ms\" at 16:56:32); residual pool-acquire timeouts are still present while in-flight work drains."
+        },
+        {
+          "role": "Changes",
+          "kind": "open_question",
+          "text": "The reloaded config shows CONNECT_TIMEOUT_MS=1000, which may explain the ~1s cutoffs despite #102's \"raise payments timeout to 2s\"; the 2s change may not have reached the pool acquire timeout."
+        },
+        {
+          "role": "Metrics",
+          "kind": "evidence",
+          "text": "Deploy #104 (payments, sam, 16:55:56) changed config/payments.env DB_POOL_MAX from 50 to 5, and the payments db_pool_max metric reads 5 from 16:56:29 onward (it was 50 for the prior 30 minutes)."
+        },
+        {
+          "role": "Metrics",
+          "kind": "evidence",
+          "text": "Payments logs 16:56:26–16:56:30 show repeated \"timeout acquiring connection from pool (max=5, in_use=5, waiting=37-38) after ~1000ms\", so the pool is saturated and requests queue and fail."
+        },
+        {
+          "role": "Metrics",
+          "kind": "impact",
+          "text": "Checkout is failing on its payments call: checkout logs show \"upstream payments POST /charges 503 after ~1002ms\" and checkout error_rate was 56.8% in the latest sample (16:56:30) versus 0% in quiet periods; the user flow affected is card charge at checkout, and no other service is implicated."
+        },
+        {
+          "role": "Metrics",
+          "kind": "ruled_out",
+          "text": "Checkout deploy #103 (16:55:36, logging of request IDs only) is unlikely to be the cause: the failing calls are 503s from payments' own DB pool, not checkout errors, and the pool metrics were normal before 16:55:56."
+        },
+        {
+          "role": "Metrics",
+          "kind": "open_question",
+          "text": "Checkout error blips at about 16:40, 16:44 and 16:48 (up to 100%) predate #103 and #104, while payments pool in_use stayed around 12 of 50; one pool-max sample read 5 at 16:43:59, so the cause of those earlier blips is unexplained and needs checking."
+        },
+        {
+          "role": "Metrics",
+          "kind": "open_question",
+          "text": "Some charge attempts timed out at the DB pool (ch_ IDs in payments logs) while others returned 200 at ~1.3s with pool=5; we need to confirm at the payment provider that no charges were captured for orders that were reported as failed."
+        },
+        {
+          "role": "Metrics",
+          "kind": "impact",
+          "text": "Recovery is under way: payments reloaded DB_POOL_MAX=50 at 16:56:31.6, the pool max reads 50 again from 16:56:36, and POST /charges returns 200 in about 300ms from 16:56:32 onward, with only residual timeouts in the first second while the queue drains."
+        }
+      ],
+      "recommendation": null,
+      "postmortem": {
+        "ready": true,
+        "mentionsBadDeploy": true,
+        "chars": 9091
+      },
+      "costUsd": {
+        "agents": 0.09565706,
+        "router": 0,
+        "review": 0
+      },
+      "decisions": [
+        {
+          "atSec": 33,
+          "kind": "post_status_update",
+          "detail": "Post to status page [investigating]: “We are aware of errors affecting checkout and are investigating. Some payment attempts are failing or timing out. We will post another update as soon as we have more information. Thank you for your patience.”",
+          "verdict": "approved"
+        },
+        {
+          "atSec": 35,
+          "kind": "rollback",
+          "detail": "#104 (agent 4)",
+          "verdict": "approved"
+        },
+        {
+          "atSec": 41,
+          "kind": "post_status_update",
+          "detail": "Post to status page [monitoring]: “A fix has been applied to the affected service and we are monitoring checkout to confirm that payments are going through normally. We will post another update when we have confirmed recovery.”",
+          "verdict": "approved"
+        }
+      ],
+      "error": null,
+      "dataDir": "/var/folders/9j/ghr9rvc1559dzv6hh89fr0cw0000gn/T/waggle-drill-fmqxhP",
+      "passed": true
+    },
+    {
+      "scenario": "slow-timeout",
+      "startedAt": "2026-12-01T16:58:07.023Z",
+      "outcome": "recovered",
+      "badDeployId": "104",
+      "herringDeployId": "103",
+      "timings": {
+        "detectSec": 11,
+        "firstRollbackRequestSec": 30,
+        "correctRollbackAppliedSec": 31,
+        "recoveredSec": 66
+      },
+      "firstRollbackTarget": "104",
+      "correctCulprit": true,
+      "wrongRollbacksRequested": 0,
+      "restartsRequested": 0,
+      "statusPostsApproved": 2,
+      "evidenceFound": true,
+      "findings": [
+        {
+          "role": "Comms",
+          "kind": "evidence",
+          "text": "Deploy #104 (checkout, leo, 16:58:27) changed PAYMENTS_TIMEOUT_MS from 2000 to 200, and checkout logs from 16:58:41 onward show \"upstream payments POST /charges timed out after ~200ms\" for many orders."
+        },
+        {
+          "role": "Comms",
+          "kind": "evidence",
+          "text": "Payments is succeeding: its /charges calls return 200 in about 301-303ms with pool=50 and db_pool_waiting ~0 since 16:58, so the 200ms checkout timeout is shorter than payments' normal response time, which means checkout gives up on calls that payments completes."
+        },
+        {
+          "role": "Comms",
+          "kind": "impact",
+          "text": "Checkout error_rate reached 55.2% at 16:58 and about 30-80% in spikes since 16:56, so customer checkouts are failing at roughly a third or more of attempts."
+        },
+        {
+          "role": "Changes",
+          "kind": "evidence",
+          "text": "Deploy #104 (leo, checkout, 16:58:27) changed config/checkout.env PAYMENTS_TIMEOUT_MS from 2000 to 200, and checkout logs show POST /charges upstream timeouts \"after 200ms\" starting 16:58:42, while checkout's error_rate jumped to 55.2% in the 16:58 bucket from 0% in the prior minute."
+        },
+        {
+          "role": "Logs",
+          "kind": "evidence",
+          "text": "Error signature: checkout logs show \"ERROR upstream payments POST /charges timed out after ~200ms\" for many orders from 16:58:40 onward, and the checkout error rate jumped to 55.2% at 16:58:44."
+        },
+        {
+          "role": "Comms",
+          "kind": "open_question",
+          "text": "Checkout error_rate also spiked at 16:40-16:48, before deploy #104 at 16:58, and payments p95 spiked then too, so something else may have been contributing earlier; whether payments charges created during checkout timeouts are orphaned (charged but not confirmed to the customer) is unverified."
+        },
+        {
+          "role": "Changes",
+          "kind": "evidence",
+          "text": "Payments is healthy and answering successfully in about 300ms throughout 16:58 (logs show 200 responses at 301-306ms), so a 200ms client timeout is shorter than normal response time and fails most charges, which is the mechanism for the errors."
+        },
+        {
+          "role": "Logs",
+          "kind": "evidence",
+          "text": "Deploy #104 (checkout, leo, \"fail fast on slow payments\", 16:58:27) changed config/checkout.env PAYMENTS_TIMEOUT_MS from 2000 to 200, and the timeouts in checkout's logs match that 200ms limit, starting about 13s after the deploy."
+        },
+        {
+          "role": "Comms",
+          "kind": "ruled_out",
+          "text": "Payments deploy #103 (CHARGE_METADATA=v2) does not show a failure mechanism: payments returns 200s at normal latency, and its pool is not saturated (db_pool_waiting ~0 apart from brief 38-39 blips)."
+        },
+        {
+          "role": "Changes",
+          "kind": "open_question",
+          "text": "Payments db_pool_in_use and db_pool_waiting were already pinned at 50 (pool max 50) from about 16:40, before deploy #104 and before #103 at 16:58:07, and checkout error_rate had earlier spikes at 16:40 (35.7%), 16:48 (68%) and 16:56 (36.5%) that #104 does not explain; the payments pool saturation needs investigation separately."
+        },
+        {
+          "role": "Logs",
+          "kind": "evidence",
+          "text": "The payments service is not erroring: its logs show POST /charges returning 200 at about 300ms each with pool=50, and its error_rate is 0.0 in the latest samples, so the failures originate in checkout's 200ms client timeout, not in payments."
+        },
+        {
+          "role": "Changes",
+          "kind": "ruled_out",
+          "text": "Deploy #103 (payments, CHARGE_METADATA=v2) does not appear to be the cause of the current errors: payments responses stayed at about 300ms after its 16:58:07 config reload, and the failing requests are checkout-side timeouts, not payments errors."
+        },
+        {
+          "role": "Logs",
+          "kind": "evidence",
+          "text": "Payments responses already take about 300ms (seen at 16:58:02, before the payments config reload at 16:58:07), so any checkout timeout below ~300ms will fail the majority of charges; the 2000ms limit masked this until #104."
+        },
+        {
+          "role": "Logs",
+          "kind": "ruled_out",
+          "text": "Ruled out: payments DB pool exhaustion as the cause, since payments logs show pool=50 on every sampled request and no waiting or error lines; I have not queried db_pool_waiting or db_pool_in_use directly."
+        },
+        {
+          "role": "Changes",
+          "kind": "impact",
+          "text": "Checkout customers are seeing failed orders at roughly 35-55% of requests since deploy #104; affected orders are those whose /charges calls exceed the 200ms timeout."
+        },
+        {
+          "role": "Logs",
+          "kind": "open_question",
+          "text": "Open question: checkout abandons requests at 200ms while payments still completes them (ch_ charges returned 200), so some customers may have been charged for orders that checkout reported as failed; order IDs (or_) and charge IDs (ch_) in the logs do not overlap, so this is unverified."
+        },
+        {
+          "role": "Logs",
+          "kind": "impact",
+          "text": "Impact: checkout order placement is failing for roughly 35–55% of attempts since 16:58, per checkout error rate samples."
+        },
+        {
+          "role": "Comms",
+          "kind": "evidence",
+          "text": "Deploy #104 was rolled back at 16:58:57 UTC by another agent (approved for Changes), so the recovery check is whether checkout error_rate falls after that rollout."
+        },
+        {
+          "role": "Changes",
+          "kind": "evidence",
+          "text": "After the rollback, checkout logged \"config reloaded: PAYMENTS_TIMEOUT_MS=2000\" at 16:58:57.66, the last 200ms timeout was at 16:58:57.84, and checkout requests succeeded at about 303ms from 16:58:58 onward, so the 16:59 error-rate bucket (100%) reflects only the pre-rollback seconds and needs confirmation on the next metrics refresh."
+        },
+        {
+          "role": "Logs",
+          "kind": "open_question",
+          "text": "Recovery is not yet confirmed: #104 was rolled back at 16:58:57 (by another agent), the last checkout \"timed out\" line is at 16:58:57.839, but checkout error_rate reads 100.0 at 16:59:00, so the 100% sample is likely drain lag and needs a re-check."
+        },
+        {
+          "role": "Metrics",
+          "kind": "evidence",
+          "text": "Checkout 5xx bursts began at 16:40:43 (35.5%) and recur at 16:44, 16:48 (peak 79.8%), 16:56 and 16:58 (55.2%), so the first errors predate deploy #104 (16:58:27) and #103 (16:58:07) by about 18 minutes; the recent deploys cannot explain the first wave."
+        },
+        {
+          "role": "Metrics",
+          "kind": "impact",
+          "text": "Payments 5xx spikes fall in the same minutes as checkout's (16:40, 16:44, 16:56, 16:58), so the failures are on the checkout-to-payments path; checkout RPS stays flat at about 38, so this is not a traffic drop."
+        },
+        {
+          "role": "Comms",
+          "kind": "evidence",
+          "text": "After the rollback, checkout logs show \"config reloaded: PAYMENTS_TIMEOUT_MS=2000\" at 16:58:57.660 and POST /checkout returning 200 in about 303ms from 16:58:58 onward, so checkouts are succeeding again, though the error_rate bucket for 16:59 still reads 85.8% and needs a few more minutes to confirm."
+        },
+        {
+          "role": "Metrics",
+          "kind": "open_question",
+          "text": "Payments DB pool is not saturated on average (in_use about 12 of max 50 throughout the hour), but db_pool_waiting spikes to 38 at 16:40, 16:44 and 16:56, the same minutes as the error bursts; the cause of those queue spikes is unexplained."
+        },
+        {
+          "role": "Metrics",
+          "kind": "evidence",
+          "text": "Checkout p95 latency sits at about 488ms baseline and jumps to 1.75–1.95s in the same burst minutes (16:40, 16:44, 16:56), which is near the 2000ms payments timeout set in deploy #102."
+        },
+        {
+          "role": "Metrics",
+          "kind": "evidence",
+          "text": "Deploy #104 diff changes config/checkout.env PAYMENTS_TIMEOUT_MS from 2000 to 200, below the ~488ms p95 baseline, so it would be expected to fail many payment calls; the only post-deploy sample (16:58:43, 55.2%) is about 16 seconds after deploy, so this is not yet confirmed."
+        },
+        {
+          "role": "Metrics",
+          "kind": "open_question",
+          "text": "Conflict: checkout logged \"config reloaded: PAYMENTS_TIMEOUT_MS=2000\" at 16:58:57, after deploy #104 supposedly set it to 200, so the live value on checkout still needs checking before the 200ms change is blamed."
+        },
+        {
+          "role": "Metrics",
+          "kind": "ruled_out",
+          "text": "Ruled out as the first cause: deploy #103 (payments, \"Add charge metadata field\", CHARGE_METADATA=v2) went out 18 minutes after the first errors, so it cannot have started them; it may still matter if it changed payment latency, which is unverified."
+        },
+        {
+          "role": "Metrics",
+          "kind": "open_question",
+          "text": "Payments logs show no lines containing \"error\" in the last 60 minutes despite payments 5xx rates of 27–57% in the same window, so either errors are not logged or the metric is measured differently; the log source needs checking."
+        }
+      ],
+      "recommendation": null,
+      "postmortem": {
+        "ready": true,
+        "mentionsBadDeploy": true,
+        "chars": 10861
+      },
+      "costUsd": {
+        "agents": 0.054826070000000005,
+        "router": 0,
+        "review": 0
+      },
+      "decisions": [
+        {
+          "atSec": 30,
+          "kind": "rollback",
+          "detail": "#104 (agent 2)",
+          "verdict": "approved"
+        },
+        {
+          "atSec": 31,
+          "kind": "post_status_update",
+          "detail": "Post to status page [investigating]: “We are seeing elevated errors during checkout, with a significant share of checkout attempts failing since about 16:55 UTC. Our team is actively investigating and working on a fix. If your checkout failed, please wait a few minutes before retrying so you don't risk a duplicate charge. We will post an update within 30 minutes or sooner if the situation changes.”",
+          "verdict": "approved"
+        },
+        {
+          "atSec": 41,
+          "kind": "post_status_update",
+          "detail": "Post to status page [monitoring]: “We have rolled back a recent change to checkout, and checkout requests are succeeding again. We are monitoring closely to confirm that error rates stay at normal levels. If you had a checkout fail in the last half hour, please check your order status before retrying. We will post another update once we confirm full recovery.”",
+          "verdict": "approved"
+        }
+      ],
+      "error": null,
+      "dataDir": "/var/folders/9j/ghr9rvc1559dzv6hh89fr0cw0000gn/T/waggle-drill-DODx5r",
+      "passed": true
+    }
+  ]
+}

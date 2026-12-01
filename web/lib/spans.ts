@@ -70,7 +70,7 @@ export const RUN_STATUS_STYLE: Record<RunStatus, { label: string; className: str
   interrupted: { label: "interrupted", className: "text-muted-foreground border-border" },
 };
 
-// Agents are called by what they do; the number is for voice ("two, stop").
+// Agents are called by what they do; the number is a short handle ("two, stop").
 export function agentName(a: { id: string; role: string | null }): string {
   return a.role || `Agent ${a.id}`;
 }

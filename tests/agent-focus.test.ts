@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { setImmediate as settle } from "node:timers/promises";
 import { test, type TestContext } from "node:test";
 import type { AgentView, ClientMsg, MissionView, RouteVerdict, ServerMsg } from "../server/types.ts";
-import { connectTower, useTower } from "../web/lib/store.ts";
+import { connectWaggle, useWaggle } from "../web/lib/store.ts";
 
 const agent: AgentView = { id: "7", missionId: "task-7", task: "Build due dates", status: "idle", events: [], costUsd: 0, runId: null, template: "coding", role: "Due dates", title: "Build due dates", startsAt: null, approval: null };
 const mission: MissionView = { id: "task-7", title: "Due dates", quick: true, request: "Build due dates", template: "coding", files: [], status: "done", plan: null, revisions: [], allocation: null, workers: [{ name: "Due dates", agentId: "7", state: "done" }], leadAgentId: null, costUsd: 0, createdAt: 1, endedAt: 2, error: null };
@@ -29,15 +29,15 @@ async function browser(t: TestContext) {
     originals.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
     Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
   }
-  useTower.setState({ ...useTower.getInitialState(), agents: [agent], missions: [mission] }, true);
-  const disconnect = connectTower();
+  useWaggle.setState({ ...useWaggle.getInitialState(), agents: [agent], missions: [mission] }, true);
+  const disconnect = connectWaggle();
   await settle();
   const socket = BrowserSocket.latest;
   socket.onopen?.();
   socket.sent = [];
   t.after(() => {
     disconnect();
-    useTower.setState(useTower.getInitialState(), true);
+    useWaggle.setState(useWaggle.getInitialState(), true);
     for (const [key, descriptor] of originals) {
       if (descriptor) Object.defineProperty(globalThis, key, descriptor);
       else Reflect.deleteProperty(globalThis, key);
@@ -47,33 +47,23 @@ async function browser(t: TestContext) {
 }
 
 function command(text = verdict.utterance) {
-  useTower.getState().send({ type: "say", text });
+  useWaggle.getState().send({ type: "say", text });
 }
 
 test("a confirmed typed agent command opens its inspector and owning task", async (t) => {
   const { socket, location } = await browser(t);
   command();
   socket.receive({ type: "verdict", verdict });
-  assert.equal(useTower.getState().focused, "7");
-  assert.equal(useTower.getState().selectedTaskId, "task-7");
+  assert.equal(useWaggle.getState().focused, "7");
+  assert.equal(useWaggle.getState().selectedTaskId, "task-7");
   assert.equal(location.hash, "/");
   assert.ok(socket.sent.some((message) => message.type === "focus" && message.id === "7"));
-  assert.ok(socket.sent.some((message) => message.type === "command_context" && message.context.taskId === "task-7"));
 });
 
-test("a final voice transcript opens the routed agent without parsing number words", async (t) => {
-  const { socket } = await browser(t);
-  socket.receive({ type: "transcript", text: verdict.utterance, final: true });
-  assert.equal(useTower.getState().focused, null);
-  socket.receive({ type: "verdict", verdict });
-  assert.equal(useTower.getState().focused, "7");
-});
-
-test("interim speech and another tab's verdict cannot open an inspector", async (t) => {
+test("another tab's verdict cannot open an inspector", async (t) => {
   const { socket, location } = await browser(t);
-  socket.receive({ type: "transcript", text: verdict.utterance, final: false });
   socket.receive({ type: "verdict", verdict });
-  assert.equal(useTower.getState().focused, null);
+  assert.equal(useWaggle.getState().focused, null);
   assert.equal(location.hash, "#/runs");
 });
 
@@ -82,31 +72,31 @@ test("ambiguous, ignored, global and unknown targets leave the current view alon
   for (const patch of [{ action: "clarify" }, { action: "ignored" }, { target: "all" }, { target: "new" }, { target: "plan" }, { target: "999" }, { intent: "rule" }, { intent: "incident" }] as Partial<RouteVerdict>[]) {
     command();
     socket.receive({ type: "verdict", verdict: { ...verdict, ...patch } });
-    assert.equal(useTower.getState().focused, null);
-    assert.equal(useTower.getState().selectedTaskId, null);
+    assert.equal(useWaggle.getState().focused, null);
+    assert.equal(useWaggle.getState().selectedTaskId, null);
     assert.equal(location.hash, "#/runs");
   }
 });
 
 test("opening another agent selects its task and clears an old output selection", async (t) => {
   const { socket } = await browser(t);
-  useTower.setState({ selectedTaskId: "other-task", focused: "other-agent", focusedOutput: "report.md" });
+  useWaggle.setState({ selectedTaskId: "other-task", focused: "other-agent", focusedOutput: "report.md" });
   command();
   socket.receive({ type: "verdict", verdict });
-  assert.equal(useTower.getState().focused, "7");
-  assert.equal(useTower.getState().selectedTaskId, "task-7");
-  assert.equal(useTower.getState().focusedOutput, null);
-  useTower.getState().setFocus(null);
-  assert.equal(useTower.getState().selectedTaskId, "task-7");
+  assert.equal(useWaggle.getState().focused, "7");
+  assert.equal(useWaggle.getState().selectedTaskId, "task-7");
+  assert.equal(useWaggle.getState().focusedOutput, null);
+  useWaggle.getState().setFocus(null);
+  assert.equal(useWaggle.getState().selectedTaskId, "task-7");
 });
 
 test("restored decisions never reopen an agent and a verdict is handled only once", async (t) => {
   const { socket } = await browser(t);
   socket.receive({ type: "state", watch: { enabled: true, errorRate: 0.4, state: "healthy", thresholdPct: 5, lastCheckAt: 0, series: [] }, proposals: [], agents: [agent], missions: [mission], incident: null, rules: [], decisions: [{ verdict }], tasks: [] });
-  assert.equal(useTower.getState().focused, null);
+  assert.equal(useWaggle.getState().focused, null);
   command();
   socket.receive({ type: "verdict", verdict });
-  useTower.getState().setFocus(null);
+  useWaggle.getState().setFocus(null);
   socket.receive({ type: "verdict", verdict });
-  assert.equal(useTower.getState().focused, null);
+  assert.equal(useWaggle.getState().focused, null);
 });

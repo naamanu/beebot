@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ShopfrontSim } from "../server/incident/sim.ts";
 import { SimulatorSource } from "../server/production/simulator.ts";
-import { Watchtower } from "../server/watch/watchtower.ts";
+import { Watcher } from "../server/watch/watcher.ts";
 import { clientMessageSchema } from "../server/protocol.ts";
 
 test("provider failures trigger detection without a causal deploy or pool exhaustion", async () => {
@@ -11,7 +11,7 @@ test("provider failures trigger detection without a causal deploy or pool exhaus
   const deploys = structuredClone(sim.deploys);
   sim.injectProviderOutage(start);
   const anomalies: unknown[] = [];
-  const watch = new Watchtower(new SimulatorSource(sim), (a) => anomalies.push(a));
+  const watch = new Watcher(new SimulatorSource(sim), (a) => anomalies.push(a));
   for (let t = start; t <= start + 120_000; t += 5000) await watch.check(t);
   assert.equal(anomalies.length, 1);
   assert.deepEqual(sim.deploys, deploys);
@@ -42,7 +42,7 @@ test("explicit simulated provider recovery restores health and rearms detection"
   const sim = new ShopfrontSim(start, { outage: false });
   assert.equal(sim.recoverProvider(start), false);
   sim.injectProviderOutage(start);
-  const watch = new Watchtower(new SimulatorSource(sim), () => {});
+  const watch = new Watcher(new SimulatorSource(sim), () => {});
   for (let t = start; t < start + 120_000; t += 5000) await watch.check(t);
   assert.equal(sim.recoverProvider(start + 120_000), true);
   assert.equal(sim.fixedAt, start + 120_000);
@@ -81,7 +81,7 @@ for (const scenario of ["deploy", "provider"] as const) {
     const sim = new ShopfrontSim(start, { outage: false });
     if (scenario === "deploy") sim.injectOutage(start);
     else sim.injectProviderOutage(start);
-    const watch = new Watchtower(new SimulatorSource(sim), () => {});
+    const watch = new Watcher(new SimulatorSource(sim), () => {});
     for (let t = start; t <= start + 120_000; t += 5000) await watch.check(t);
     const history = sim.series("checkout-api", "error_rate", 1, start + 110_000);
     const deploys = structuredClone(sim.deploys);

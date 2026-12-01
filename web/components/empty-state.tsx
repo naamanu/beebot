@@ -1,6 +1,6 @@
 import { Code2, Siren, Sparkles } from "lucide-react";
 import type { Template } from "../../server/types.ts";
-import { useTower } from "@/lib/store";
+import { useWaggle } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 const KINDS: { template: Template; title: string; icon: React.ComponentType<{ className?: string }>; blurb: string; examples: string[] }[] = [
@@ -22,7 +22,7 @@ const KINDS: { template: Template; title: string; icon: React.ComponentType<{ cl
     template: "incident",
     title: "Incident",
     icon: Siren,
-    blurb: "Four investigators on a simulated outage, spoken approvals, a postmortem.",
+    blurb: "Four investigators on a simulated outage, approval gates, a postmortem.",
     examples: ["Checkout is failing"],
   },
 ];
@@ -30,8 +30,8 @@ const KINDS: { template: Template; title: string; icon: React.ComponentType<{ cl
 // The empty board: what kinds of work exist, with examples that fill the
 // command bar (nothing starts until you press Enter).
 export function EmptyState() {
-  const setDraft = useTower((s) => s.setDraft);
-  const template = useTower((s) => s.draft.template);
+  const setDraft = useWaggle((s) => s.setDraft);
+  const template = useWaggle((s) => s.draft.template);
 
   const fill = (t: Template, text: string) => {
     setDraft({ template: t, text });
@@ -41,7 +41,7 @@ export function EmptyState() {
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center gap-6 overflow-y-auto px-4 py-6 md:justify-center md:gap-8 md:py-8">
       <div className="text-center">
-        <p className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">Your next task</p>
+        <p className="mb-2 text-[15px] font-semibold">Your next task</p>
         <h2 className="font-heading text-2xl sm:text-3xl">What should we work on?</h2>
         <p className="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-muted-foreground">Describe the outcome you want. Review the plan, steer your agents, and find the results in one place.</p>
       </div>
@@ -50,7 +50,7 @@ export function EmptyState() {
           <section
             key={k.template}
             className={cn(
-              "flex flex-col gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10 transition-shadow",
+              "flex flex-col gap-3 rounded-xl bg-card p-4 ring-1 ring-border transition-shadow",
               template === k.template && "ring-2 ring-foreground/25",
             )}
           >

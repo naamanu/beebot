@@ -16,7 +16,7 @@ export function briefingState(incident: IncidentView, agents: AgentView[]): Brie
   };
 }
 
-// A short spoken update during an incident, or null when nothing worth
+// A short update during an incident, or null when nothing worth
 // saying has changed since the last one.
 export function incidentBriefing(incident: IncidentView, agents: AgentView[], previous: BriefingState | null): { text: string; state: BriefingState } | null {
   const now = briefingState(incident, agents);

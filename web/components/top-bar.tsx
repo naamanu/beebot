@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Eye, EyeOff, Ellipsis, Hand, ListChecks, Play, RadioTower, Trash2, Zap } from "lucide-react";
+import { Eye, EyeOff, Ellipsis, Hand, ListChecks, Play, Hexagon, Trash2, Zap } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,24 +24,24 @@ import { navigate, useRoute } from "@/hooks/use-route";
 import { useTasks } from "@/hooks/use-tasks";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatCost } from "@/lib/format";
-import { useTower } from "@/lib/store";
+import { useWaggle } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 export function TopBar() {
-  const connected = useTower((s) => s.connected);
-  const connectionStatus = useTower((s) => s.connectionStatus);
-  const ruleList = useTower((s) => s.rules);
+  const connected = useWaggle((s) => s.connected);
+  const connectionStatus = useWaggle((s) => s.connectionStatus);
+  const ruleList = useWaggle((s) => s.rules);
   const rules = ruleList.length;
   const tasks = useTasks();
   const needYouAll = tasks.filter((t) => t.status === "needs_you" || t.status === "ready");
-  const selectTask = useTower((s) => s.selectTask);
+  const selectTask = useWaggle((s) => s.selectTask);
   const [showRules, setShowRules] = useState(false);
-  const send = useTower((s) => s.send);
+  const send = useWaggle((s) => s.send);
   const route = useRoute();
   const [confirmReset, setConfirmReset] = useState(false);
-  const watch = useTower((s) => s.watch);
-  const labs = useTower((s) => s.labs);
-  const setLabs = useTower((s) => s.setLabs);
+  const watch = useWaggle((s) => s.watch);
+  const labs = useWaggle((s) => s.labs);
+  const setLabs = useWaggle((s) => s.setLabs);
   // Without Labs, only incidents can need you.
   const needYou = labs ? needYouAll : needYouAll.filter((t) => t.kind === "incident");
   const cost = tasks.reduce((sum, task) => sum + task.costUsd, 0);
@@ -52,17 +52,17 @@ export function TopBar() {
     <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-3 sm:gap-4 sm:px-5">
       <div className="flex shrink-0 items-center gap-2.5">
         <div className="grid size-7 place-items-center rounded-lg bg-primary text-primary-foreground">
-          <RadioTower className="size-4" />
+          <Hexagon className="size-4" />
         </div>
-        <h1 className="hidden text-lg tracking-tight sm:block">Control Tower</h1>
-        <span className="sr-only sm:hidden">Control Tower</span>
+        <h1 className="hidden text-lg tracking-tight sm:block">Waggle</h1>
+        <span className="sr-only sm:hidden">Waggle</span>
       </div>
 
       {/* Tabs only with Labs on: otherwise the product is one screen. */}
       {labs && <nav className="flex items-center gap-1 rounded-lg bg-secondary p-0.5" aria-label="Views">
         {(
           [
-            ["/", "Tower", route.page === "tower" || route.page === "postmortem"],
+            ["/", "Home", route.page === "home" || route.page === "postmortem"],
             ["/labs", "Labs", route.page === "labs"],
             ["/runs", "Activity", route.page === "runs" || route.page === "run"],
           ] as const
@@ -73,7 +73,7 @@ export function TopBar() {
             aria-current={active ? "page" : undefined}
             className={cn(
               "rounded-md px-2.5 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring",
-              active && "bg-card text-foreground shadow-sm ring-1 ring-foreground/10",
+              active && "bg-card text-foreground shadow-sm ring-1 ring-border",
             )}
           >
             {label}
@@ -97,7 +97,7 @@ export function TopBar() {
             onClick={() => {
               const first = needYou[0]!;
               if (first.kind === "incident" || !labs) {
-                useTower.getState().setShowIncident(true);
+                useWaggle.getState().setShowIncident(true);
                 navigate("/");
               } else {
                 selectTask(first.id);
@@ -200,9 +200,9 @@ export function TopBar() {
   );
 }
 
-// The watchtower at a glance: is it watching, and how is checkout doing.
+// The watcher at a glance: is it watching, and how is checkout doing.
 function WatchPill() {
-  const watch = useTower((s) => s.watch);
+  const watch = useWaggle((s) => s.watch);
   if (!watch) return null;
   const bad = watch.state === "anomaly";
   const label = watch.healthLabel ?? "checkout errors";
@@ -213,7 +213,7 @@ function WatchPill() {
         "inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 font-mono text-[11px]",
         !watch.enabled ? "border-border text-muted-foreground" : bad ? "border-span-error/50 bg-span-error/10 text-span-error" : "border-border text-foreground",
       )}
-      title={watch.error ? `Can't reach production${where}: ${watch.error}` : watch.enabled ? `The watchtower checks production${where} every few seconds and acts when ${label} stay above ${watch.thresholdPct}%` : "The watchtower is off"}
+      title={watch.error ? `Can't reach production${where}: ${watch.error}` : watch.enabled ? `The watcher checks production${where} every few seconds and acts when ${label} stay above ${watch.thresholdPct}%` : "The watcher is off"}
     >
       {watch.enabled ? <Eye className="size-3.5" /> : <EyeOff className="size-3.5" />}
       {watch.enabled ? "watching" : "not watching"} · {label.split(" ")[0]} {watch.error ? "no data" : `${watch.errorRate.toFixed(1)}%`}

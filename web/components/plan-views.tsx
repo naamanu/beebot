@@ -4,7 +4,7 @@ import type { MissionView } from "../../server/types.ts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dot } from "@/components/pill";
-import { useTower } from "@/lib/store";
+import { useWaggle } from "@/lib/store";
 
 // A planned task's plan (steps and who does them), the approve / revise /
 // cancel bar, and how the planner split the work.
@@ -49,8 +49,8 @@ export function PlanView({ mission: m }: { mission: MissionView }) {
 }
 
 export function ApprovalBar({ missionId }: { missionId: string }) {
-  const send = useTower((s) => s.send);
-  const connected = useTower((s) => s.connected);
+  const send = useWaggle((s) => s.send);
+  const connected = useWaggle((s) => s.connected);
   const [revising, setRevising] = useState(false);
   const [note, setNote] = useState("");
   return (
@@ -93,7 +93,7 @@ export function ApprovalBar({ missionId }: { missionId: string }) {
 }
 
 export function AllocationView({ mission: m }: { mission: MissionView }) {
-  const setFocus = useTower((s) => s.setFocus);
+  const setFocus = useWaggle((s) => s.setFocus);
   const a = m.allocation!;
   return (
     <div className="mt-3 flex flex-col gap-2 border-t border-border pt-3">

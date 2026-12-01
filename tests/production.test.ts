@@ -7,7 +7,7 @@ import { IncidentStore } from "../server/incident/store.ts";
 import { createProductionSource } from "../server/production/index.ts";
 import { SimulatorSource } from "../server/production/simulator.ts";
 import type { ActionResult, Deploy, Point, ProductionSource } from "../server/production/source.ts";
-import { Watchtower } from "../server/watch/watchtower.ts";
+import { Watcher } from "../server/watch/watcher.ts";
 
 // A real-backend-shaped source: no demo controls, no remediation knowledge.
 class FakeSource implements ProductionSource {
@@ -37,9 +37,8 @@ class FakeSource implements ProductionSource {
   async postStatus(): Promise<ActionResult> { return { ok: true, message: "Posted." }; }
 }
 
-test("the simulator is the default source and unknown sources fail clearly", () => {
-  assert.equal(createProductionSource().id, "simulator");
-  assert.throws(() => createProductionSource("datadog"), /Unknown PRODUCTION_SOURCE "datadog"/);
+test("the simulator is the default source", () => {
+  assert.equal(createProductionSource({}).id, "simulator");
 });
 
 test("an incident renders from a polled snapshot and tracks its own rollback on sources without remediation info", async () => {
@@ -51,9 +50,9 @@ test("an incident renders from a polled snapshot and tracks its own rollback on 
   assert.equal(incident.view().impactAt, 1234, "detection time stands in for impact start");
   assert.equal(incident.view().source?.simulated, false);
   assert.equal(incident.fixAppliedAt, null);
-  assert.equal((await incident.rollback("#404", "tower")).ok, false);
+  assert.equal((await incident.rollback("#404", "waggle")).ok, false);
   assert.equal(incident.fixAppliedAt, null, "a failed rollback is not a fix");
-  assert.equal((await incident.rollback("#7", "tower")).ok, true);
+  assert.equal((await incident.rollback("#7", "waggle")).ok, true);
   assert.ok(incident.fixAppliedAt);
   await incident.refresh();
   assert.equal(incident.deploys[0]!.rolledBackAt !== null, true);
@@ -69,10 +68,10 @@ test("a backend outage keeps the last good snapshot instead of blanking the inci
   assert.equal(incident.view().errorRate.length, 4);
 });
 
-test("the watchtower treats an unreachable backend as no data and reports it", async () => {
+test("the watcher treats an unreachable backend as no data and reports it", async () => {
   const source = new FakeSource();
   const fired: unknown[] = [];
-  const w = new Watchtower(source, (a) => fired.push(a), { sustain: 2 });
+  const w = new Watcher(source, (a) => fired.push(a), { sustain: 2 });
   source.failing = true;
   for (let i = 0; i < 3; i++) await w.check();
   assert.equal(fired.length, 0);
@@ -99,7 +98,7 @@ test("incidents round-trip through the store and restore as interrupted", async 
   const sim = new ShopfrontSim(Date.now(), { outage: false });
   sim.injectOutage(Date.now() - 5 * 60_000);
   const source = new SimulatorSource(sim);
-  const live = new Incident("Checkout", "SEV1", new Jamie(undefined), () => {}, source, { declaredBy: "watchtower" });
+  const live = new Incident("Checkout", "SEV1", new Jamie(undefined), () => {}, source, { declaredBy: "watcher" });
   await live.refresh();
   live.findings.push({ at: Date.now(), agentId: "1", role: "Logs", text: "Pool exhausted." });
   live.statusPosts.push({ at: Date.now(), status: "investigating", message: "Looking into it." });
@@ -114,7 +113,7 @@ test("incidents round-trip through the store and restore as interrupted", async 
   const restored = new Incident("ignored", "SEV2", new Jamie(undefined), () => {}, fresh, { restore: store.get(live.id)! });
   const v = restored.view();
   assert.equal(v.id, live.id);
-  assert.equal(v.declaredBy, "watchtower");
+  assert.equal(v.declaredBy, "watcher");
   assert.equal(v.impactAt, live.impactAt);
   assert.equal(v.findings.length, 1);
   assert.equal(v.statusPosts.length, 1);

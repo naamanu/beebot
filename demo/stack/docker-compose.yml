@@ -1,0 +1,83 @@
+# The Waggle demo stack: a small real shop instrumented with Prometheus and
+# Loki, plus a deployer that ships versioned config changes.
+#
+#   docker compose -f demo/stack/docker-compose.yml up -d --build
+#   WAGGLE_CONFIG=config/stack.yaml npm run dev
+#   node demo/stack/chaos.mjs bad-pool
+#
+# Host ports bind to 127.0.0.1 only.
+
+name: waggle-stack
+
+x-app: &app
+  build: ./app
+  restart: unless-stopped
+  environment: &app-env
+    LOKI_URL: http://loki:3100
+    DEPLOYER_URL: http://deployer:8790
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: shopfront
+      POSTGRES_DB: shopfront
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      retries: 30
+
+  deployer:
+    <<: *app
+    environment:
+      <<: *app-env
+      SERVICE: deployer
+      DEPLOYER_TOKEN: ${DEPLOYER_TOKEN:-}
+    volumes:
+      - deployer-data:/data
+    ports:
+      - "127.0.0.1:8790:8790"
+
+  payments:
+    <<: *app
+    environment:
+      <<: *app-env
+      SERVICE: payments
+      DATABASE_URL: postgres://postgres:shopfront@postgres:5432/shopfront
+    depends_on:
+      postgres: { condition: service_healthy }
+      deployer: { condition: service_started }
+
+  checkout:
+    <<: *app
+    environment:
+      <<: *app-env
+      SERVICE: checkout
+      PAYMENTS_URL: http://payments:8080
+    depends_on: [payments]
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  loadgen:
+    <<: *app
+    environment:
+      SERVICE: loadgen
+      TARGET_URL: http://checkout:8080/checkout
+      RPS: ${LOADGEN_RPS:-40}
+    depends_on: [checkout]
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "127.0.0.1:9090:9090"
+
+  loki:
+    image: grafana/loki:3.5.0
+    command: ["-config.file=/etc/loki/local-config.yaml"]
+    ports:
+      - "127.0.0.1:3100:3100"
+
+volumes:
+  deployer-data:

@@ -6,7 +6,7 @@ import type { AgentView, IncidentAction, IncidentView, Intent, MissionView, Rout
 
 // The decision engine samples N votes from the same model. Agreement gates
 // routing; it is not a calibrated probability of correctness. With the default
-// settings, 3 of 5 matching votes act; otherwise the tower asks the operator.
+// settings, 3 of 5 matching votes act; otherwise Waggle asks the operator.
 
 const INTENTS = ["assign", "stop", "correct", "approve", "rule", "incident", "report", "chatter"] as const;
 const INCIDENT_ACTIONS = ["none", "declare", "identified", "mitigated", "resolved", "stand_down"] as const;
@@ -22,7 +22,7 @@ export interface RouterContext {
   pendingPlan?: MissionView | null; // a plan waiting for the operator's approval
   viewingTask?: string | null; // title of the task the operator has open
   newTaskMode?: boolean; // no task open: the command bar is starting new work
-  pendingProposal?: { title: string; items: string[] } | null; // work the tower suggested
+  pendingProposal?: { title: string; items: string[] } | null; // work Waggle suggested
 }
 
 export class Router {
@@ -39,7 +39,7 @@ export class Router {
     if (!Number.isInteger(votes) || votes < 1 || votes > 9) throw new Error("ROUTER_VOTES must be an integer between 1 and 9.");
   }
 
-  // A spoken answer to "what are you doing?", from the agents' recent activity.
+  // A short answer to "what are you doing?", from the agents' recent activity.
   async report(question: string, agents: AgentView[], signal?: AbortSignal): Promise<string> {
     if (!agents.length) return "No agents are working right now.";
     try {
@@ -49,7 +49,7 @@ export class Router {
         output_config: { effort: "low" },
         messages: [{
           role: "user",
-          content: `The operator asked: "${question}"\n\n<agents>\n${agentsBlock(agents, 8)}\n</agents>\n\nAnswer out loud for the operator in at most two short sentences per agent, and under 50 words in total. Name each agent by its role (or "agent <id>" if it has none). Say what it is doing or found, plainly. No markdown, no lists.`,
+          content: `The operator asked: "${question}"\n\n<agents>\n${agentsBlock(agents, 8)}\n</agents>\n\nAnswer the operator in at most two short sentences per agent, and under 50 words in total. Name each agent by its role (or "agent <id>" if it has none). Say what it is doing or found, plainly. No markdown, no lists.`,
         }],
       }, { signal, timeout: 15_000, maxRetries: 0 });
       const text = res.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join(" ").trim();
@@ -225,7 +225,7 @@ export function plainReport(agents: AgentView[]): string {
 function buildPrompt(utterance: string, ctx: RouterContext): string {
   const agents = agentsBlock(ctx.agents);
 
-  return `You route a human operator's spoken words to the coding agents they are supervising. The text comes from live speech-to-text or a typed command bar, so expect transcription errors ("to" may be agent "two", "for" may be "four", "won" may be "one").
+  return `You route a human operator's typed instructions to the agents they are supervising. The text comes from a command bar, so expect terse phrasing and typos.
 
 <agents>
 ${agents || "(no agents yet: anything that sounds like work to do is an assign to a new agent)"}
@@ -240,7 +240,7 @@ ${ctx.focused ? `\nThe operator has agent ${ctx.focused} open full-screen. An in
     : ""
 }${planBlock(ctx.pendingPlan)}${
   ctx.pendingProposal
-    ? `\n<suggested_work>\nThe tower suggested: ${ctx.pendingProposal.title}\n${ctx.pendingProposal.items.map((i) => `- ${i}`).join("\n")}\nTo answer it, use target "proposal": "approve", "yes", "do it", "start the follow-ups", "roll it back" → approve; "no", "skip those", "not now" → stop. A bare yes or "approve" with no agent waiting for approval is for the suggestion.\n</suggested_work>\n`
+    ? `\n<suggested_work>\nWaggle suggested: ${ctx.pendingProposal.title}\n${ctx.pendingProposal.items.map((i) => `- ${i}`).join("\n")}\nTo answer it, use target "proposal": "approve", "yes", "do it", "start the follow-ups", "roll it back" → approve; "no", "skip those", "not now" → stop. A bare yes or "approve" with no agent waiting for approval is for the suggestion.\n</suggested_work>\n`
     : ""
 }${
   ctx.attachments?.length
@@ -273,10 +273,10 @@ Decide:
   - approve: the work is good, ship it. Also: saying yes to an agent that is waiting for approval ("approve", "do it", "go ahead", "yes, roll it back").
   - rule: a lasting constraint that should apply to every agent from now on ("never…", "always…", "no new dependencies"). Rules always target "all".
   - incident: about the incident itself, not one agent. Target "all". Set incident_action: "declare" to start an incident (instruction = a short title, e.g. "Checkout failing"), or "identified", "mitigated", "resolved" when the commander states that status, or "stand_down" when they call it off as a false alarm ("stand down", "false alarm, cancel the incident").
-  - report: asking what an agent is doing, how it is going, or what it found ("logs, what are you seeing?", "agent two, status?", "how's whoever is on metrics doing?"). Target that agent, or "all" for everyone ("status from everyone", "where are we?"). The agent is not interrupted; the tower answers out loud.
+  - report: asking what an agent is doing, how it is going, or what it found ("logs, what are you seeing?", "agent two, status?", "how's whoever is on metrics doing?"). Target that agent, or "all" for everyone ("status from everyone", "where are we?"). The agent is not interrupted; Waggle answers.
   - chatter: talking to someone else, thinking aloud, or filler. Never use chatter for something phrased as an instruction to an agent ("make it…", "change that…").
-- If it is an instruction but you cannot tell which agent it is for, or what it asks for, set target to "unclear". Do not guess: the operator will be asked. Before choosing "unclear", check for a spoken agent number, including mis-transcriptions: a leading "to"/"too" is agent two, "for" is four, "won" is one, "tree"/"free" is three. "to stop" means "two, stop".
-- instruction: a clear directive the agent can act on without hearing the original speech.
+- If it is an instruction but you cannot tell which agent it is for, or what it asks for, set target to "unclear". Do not guess: the operator will be asked. Before choosing "unclear", check for an agent number, written as a digit or a word ("two, stop").
+- instruction: a clear directive the agent can act on without seeing the original message.
 
 Operator just said: "${utterance}"`;
 }
