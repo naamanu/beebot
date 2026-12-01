@@ -2,6 +2,7 @@
 import "dotenv/config";
 import { Router } from "../server/router.ts";
 import type { AgentView } from "../server/types.ts";
+import { modelFor } from "../server/models.ts";
 
 const tasks = [
   "Add due dates and listOverdue(now).",
@@ -10,7 +11,7 @@ const tasks = [
   "Add a CLI at bin/todo.js.",
 ];
 const agents: AgentView[] = tasks.map((task, i) => ({ id: String(i + 1), task, status: "working", events: [], costUsd: 0 }));
-const router = new Router(process.env.ROUTER_MODEL || "claude-haiku-5-5", Number(process.env.ROUTER_VOTES || 5));
+const router = new Router(modelFor("router"), Number(process.env.ROUTER_VOTES || 5));
 
 const samples = [
   "new agent, add a README section about the CLI",

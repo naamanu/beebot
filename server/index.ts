@@ -25,11 +25,10 @@ import { RuleBook } from "./rules.ts";
 import { Telemetry } from "./telemetry.ts";
 import type { Approval, Decision, MissionView, OutputFile, RouteVerdict, RunStatus, ServerMsg, Template, Upload } from "./types.ts";
 import { DEFAULT_TASKS, addScratchDir, addWorktree, createRun, nextAgentId, repoFiles, type Run } from "./workspace.ts";
+import { modelFor, modelSummary } from "./models.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = Number(process.env.PORT ?? 8787);
-const AGENT_MODEL = process.env.AGENT_MODEL || "claude-opus-5-5";
-const ROUTER_MODEL = process.env.ROUTER_MODEL || "claude-haiku-5-5";
 const ROUTER_VOTES = Number(process.env.ROUTER_VOTES || 5);
 
 const DATA = process.env.WAGGLE_DATA_DIR ?? join(ROOT, "data");
@@ -44,7 +43,7 @@ const rules = new RuleBook(join(DATA, "rules.json"));
 const telemetry = new Telemetry(join(DATA, "telemetry.db"));
 const incidents = new IncidentStore(join(DATA, "incidents.db"));
 telemetry.onChange(() => broadcast({ type: "telemetry" }));
-const router = new Router(ROUTER_MODEL, ROUTER_VOTES);
+const router = new Router(modelFor("router"), ROUTER_VOTES);
 const jamie = new Jamie(process.env.JAMIE_API_KEY);
 const clients = new Set<WebSocket>();
 const access = new ControlAccess(process.env.WAGGLE_UI_ORIGINS?.split(",").map((origin) => origin.trim()).filter(Boolean));
@@ -162,7 +161,7 @@ function makeAgent(
     id,
     task,
     cwd,
-    model: AGENT_MODEL,
+    model: modelFor("agent"),
     restore,
     telemetry,
     workspace: run?.dir ?? "",
@@ -882,7 +881,7 @@ commander.startWatching();
 
 http.listen(PORT, "127.0.0.1", () => {
   const address = http.address();
-  console.log(`Waggle server on 127.0.0.1:${typeof address === "object" ? address?.port : PORT}  (agents: ${AGENT_MODEL}, router: ${ROUTER_MODEL} × ${ROUTER_VOTES} votes, production: ${production.label})`);
+  console.log(`Waggle server on 127.0.0.1:${typeof address === "object" ? address?.port : PORT}  (models: ${modelSummary()}; router × ${ROUTER_VOTES} votes; production: ${production.label})`);
   if (!process.env.ANTHROPIC_API_KEY) console.log("ANTHROPIC_API_KEY not set: agents use your Claude Code login; the router, evidence review and postmortem use your `ant auth login` profile.");
 });
 

@@ -29,6 +29,8 @@ npm run dev            # server on :8787, UI on http://localhost:5173
 
 Open the UI, then choose **Simulate a bad deploy** from the home screen or the ⋯ menu. After about 15–20 seconds the Watcher declares an incident and the investigators start.
 
+**Models.** Everything (investigators, router, evidence review, postmortem, planner) defaults to Claude Haiku 5.5, the cheapest current model. `WAGGLE_MODEL` changes all of them at once; `AGENT_MODEL`, `ROUTER_MODEL`, `REVIEW_MODEL`, `POSTMORTEM_MODEL`, `PLANNER_MODEL` and `TITLE_MODEL` override one role (see `.env.example`).
+
 **Credentials.** With `ANTHROPIC_API_KEY` set, everything uses it. Without it, the investigator agents run on your Claude Code login, and the router, evidence review, planner, titles and postmortem (direct Messages API calls) use your [`ant auth login`](https://github.com/anthropics/anthropic-cli) profile, billed to that Console organization. `npm run dev` does not restart the server when files change, so running agents aren't interrupted while you edit; use `npm run dev:watch` for auto-restart.
 
 ## Real stack: Prometheus, Loki and real deploys

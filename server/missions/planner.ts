@@ -3,9 +3,9 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { estimateCost } from "../pricing.ts";
 import type { Allocation, Plan } from "../types.ts";
+import { modelFor } from "../models.ts";
 
 const client = new Anthropic();
-const MODEL = "claude-opus-5-5";
 export const MAX_WORKERS = 4;
 
 const PlanSchema = z.object({
@@ -56,7 +56,7 @@ function contextBlock(c: PlanContext): string {
 
 async function call<T extends z.ZodType>(schema: T, prompt: string, signal?: AbortSignal): Promise<{ data: z.infer<T>; costUsd: number }> {
   const res = await client.beta.messages.parse({
-    model: MODEL,
+    model: modelFor("planner"),
     max_tokens: 16000,
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default", // retry on a fallback model if a safety classifier declines

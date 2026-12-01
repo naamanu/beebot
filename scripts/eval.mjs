@@ -71,6 +71,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const dir = join(ROOT, "eval/results");
   mkdirSync(dir, { recursive: true });
   const file = join(dir, `${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
-  writeFileSync(file, JSON.stringify({ runs, minutes, model: process.env.AGENT_MODEL ?? "claude-opus-5-5", rows, reports }, null, 2));
+  writeFileSync(file, JSON.stringify({ runs, minutes, model: process.env.AGENT_MODEL || process.env.WAGGLE_MODEL || "claude-haiku-5-5", rows, reports }, null, 2));
   console.log(`\n${table(rows)}\n\nFull results: ${file}`);
 }
