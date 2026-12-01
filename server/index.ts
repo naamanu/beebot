@@ -8,6 +8,7 @@ import { WebSocketServer, type WebSocket } from "ws";
 import { ZodError } from "zod";
 import { ControlAccess } from "./access.ts";
 import { Agent, type AgentSnapshot } from "./agents.ts";
+import { approvalConflict, type ActionRequest } from "./incident/approval-guard.ts";
 import { IncidentCommander } from "./incident/commander.ts";
 import { INCIDENT_ROLES } from "./incident/incident.ts";
 import { Jamie, type JamieMeeting } from "./incident/jamie.ts";
@@ -157,6 +158,7 @@ function makeAgent(
     template: t === "general" ? "general" : "coding",
     incident: commander.incident && role && !mission ? { incident: commander.incident, role } : undefined,
     onApproval: (agent, approval) => onApproval(agent, approval),
+    guard: (agent, request) => approvalGuard(agent, request),
     id,
     task,
     cwd,
@@ -414,6 +416,15 @@ function onApproval(agent: Agent, approval: Approval | null): void {
     broadcast({ type: "announce", text: `${who} wants to ${action}. Approve?` });
   }
   broadcast(state());
+}
+
+// One request per action: refuse a twin of a pending request, or a rollback
+// this incident already applied, before it reaches the operator.
+function approvalGuard(agent: Agent, request: ActionRequest): string | null {
+  const pending = agents.flatMap((a) => (a !== agent && a.approval ? [{ tool: a.approval.tool, input: a.approval.input, by: agentLabel(a) }] : []));
+  const conflict = approvalConflict(request, pending, (id) => commander.incident?.rolledBack(id));
+  if (conflict) commander.incident?.log("approval", `Duplicate request from ${agentLabel(agent)} not sent to you: ${conflict.split(". ")[0]}.`, "waggle");
+  return conflict;
 }
 
 function decideApproval(agent: Agent, decision: "approve" | "deny", by: string, note?: string): void {

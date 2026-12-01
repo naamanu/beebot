@@ -57,7 +57,7 @@ The top bar shows what it's watching ("watching · checkout 0.4%" with a sparkli
 
 Investigators reach production only through tools (`server/incident/`): logs, metrics, deploys and diffs, a shared findings log, and a search over past incident calls in Jamie.
 
-- **Approval gates:** a rollback, restart or status-page post pauses the agent and shows an approval card. Approval rechecks that the incident, evidence and deploy are still current.
+- **Approval gates:** a rollback, restart or status-page post pauses the agent and shows an approval card. Approval rechecks that the incident, evidence and deploy are still current. When several agents reach the same conclusion, only the first request reaches you: a twin of a pending request, or a rollback this incident already applied, is refused and the agent is told why (`server/incident/approval-guard.ts`).
 - **Evidence review:** runs once per evidence snapshot when all investigators are idle and the outage remains. A rollback needs a valid, not-yet-reverted deploy and citations of recorded findings. New findings trigger another review; errors offer an explicit retry and never fall back to the simulator's known answer. Validation checks references and structure, not whether the model's reasoning is correct.
 - **Skip remaining checks:** when the review asks for more evidence, **Skip checks and finish** closes the investigation and generates the postmortem with the open questions preserved. In the simulator this also resets services to healthy, labeled as a demo reset rather than a fix.
 - **Completion:** investigators finish independently; an agent finishing its report does not resolve the incident. Type "we're mitigated" or "resolve the incident", or use the status controls.

@@ -167,3 +167,24 @@ test("a standing rule queued on a finished worker immediately makes it busy agai
   assert.equal(agent.status, "working");
   assert.equal(agent.snapshot().pendingMessages, 1);
 });
+
+test("a guarded risky action is refused without waiting for the operator", async (t) => {
+  const incident = new Incident("Checkout failure", "SEV1", new Jamie(undefined), () => {}, new SimulatorSource());
+  const approvals: unknown[] = [];
+  const { agent, options } = setup(t, {
+    incident: { incident, role: "Metrics" },
+    guard: (_, request) => (request.tool === "rollback_deploy" ? "Changes (agent 2) already asked for this." : null),
+    onApproval: (_, approval) => { approvals.push(approval); },
+  });
+  agent.begin();
+  const signal = new AbortController().signal;
+  const canUseTool = options()!.canUseTool!;
+  const refused = await canUseTool("mcp__shopfront__rollback_deploy", { deploy_id: "482" }, { signal } as never);
+  assert.equal(refused?.behavior, "deny");
+  assert.match((refused as { message: string }).message, /already asked/);
+  assert.equal(agent.approval, null);
+  assert.deepEqual(approvals, []);
+  // Anything the guard lets through still waits for a person.
+  void canUseTool("mcp__shopfront__restart_service", { service: "payments-api" }, { signal } as never);
+  assert.equal((agent.approval as { tool: string } | null)?.tool, "restart_service");
+});

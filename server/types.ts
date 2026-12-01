@@ -91,6 +91,11 @@ export interface SkippedInvestigation {
   demoRecoveryAt?: number;
 }
 
+// What a finding does for the investigation. Optional: older findings and
+// agents that skip it have none.
+export const FINDING_KINDS = ["evidence", "ruled_out", "impact", "open_question"] as const;
+export type FindingKind = (typeof FINDING_KINDS)[number];
+
 export interface IncidentView {
   id: string;
   title: string;
@@ -100,7 +105,7 @@ export interface IncidentView {
   impactAt: number;
   mitigatedAt: number | null;
   errorRate: { t: number; v: number }[]; // checkout error rate, %, last 15 min
-  findings: { at: number; agentId: string; role: string; text: string }[];
+  findings: { at: number; agentId: string; role: string; text: string; kind?: FindingKind }[];
   timeline: TimelineEntry[];
   statusPosts: { at: number; status: string; message: string }[];
   hasPostmortem: boolean;
