@@ -109,8 +109,8 @@ function ago(ms: number): string {
 const clock = (t: number) => new Date(t).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
 // What Waggle says when it acts on its own.
-export function anomalyBriefing(a: Anomaly): string {
-  const rate = `${Math.round(a.errorRate)} percent`;
+export function anomalyBriefing(a: Anomaly, label = "checkout errors"): string {
+  const rate = `${Math.round(a.errorRate)}%`;
   const cause = a.suspect ? `, ${ago(a.since - a.suspect.at)} after deploy ${a.suspect.id} to ${a.suspect.service} by ${a.suspect.author}` : "";
-  return `Heads up: checkout errors jumped to ${rate} at ${clock(a.since)}${cause}. I've started four investigators. Say “stand down” to cancel.`;
+  return `Heads up: ${label} jumped to ${rate} at ${clock(a.since)}${cause}. I've started four investigators. Type “stand down” if it's a false alarm.`;
 }

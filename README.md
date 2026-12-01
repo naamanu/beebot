@@ -15,7 +15,7 @@ The workflow covers detection through review:
 
 The **Activity** view exposes every run's trace: tool calls, model calls, errors, tokens and cost.
 
-> **Status.** Production is reached through a `ProductionSource` interface (`server/production/`). The Shopfront simulator is its only adapter so far, with two scripted outages. Real backends are next; see [docs/ROADMAP.md](docs/ROADMAP.md).
+> **Status.** Waggle runs against the built-in Shopfront simulator, or against real Prometheus, Loki and a deploy API described in a `waggle.yaml`. A local [demo stack](#real-stack-prometheus-loki-and-real-deploys) breaks for real so both can be tested end to end.
 
 ## Quick start
 
@@ -30,6 +30,41 @@ npm run dev            # server on :8787, UI on http://localhost:5173
 Open the UI, then choose **Simulate a bad deploy** from the home screen or the ⋯ menu. After about 15–20 seconds the Watcher declares an incident and the investigators start.
 
 **Credentials.** With `ANTHROPIC_API_KEY` set, everything uses it. Without it, the investigator agents run on your Claude Code login, and the router, evidence review, planner, titles and postmortem (direct Messages API calls) use your [`ant auth login`](https://github.com/anthropics/anthropic-cli) profile, billed to that Console organization. `npm run dev` does not restart the server when files change, so running agents aren't interrupted while you edit; use `npm run dev:watch` for auto-restart.
+
+## Real stack: Prometheus, Loki and real deploys
+
+`WAGGLE_CONFIG` points Waggle at a `waggle.yaml` that names your services, the health signal the Watcher guards, and which backend serves each part:
+
+| Part | Backend | Used for |
+|---|---|---|
+| `metrics.prometheus` | Prometheus range queries; each metric is a PromQL template with `$service` | `get_metrics`, the Watcher, the incident chart |
+| `logs.loki` | Loki range queries over a stream selector with `$service` | `query_logs` (text filtering happens in Waggle, never in LogQL) |
+| `deployer` | Any service speaking a four-endpoint HTTP contract (`server/production/deployer.ts`) | `list_deploys`, `get_deploy`, `rollback_deploy`, `restart_service` |
+| `status` | `deployer` (its `/status` endpoint) or `recorded` (kept locally) | `post_status_update` |
+
+Missing parts fail with a clear message instead of pretending; `${VAR}` values come from the environment. See [config/stack.yaml](config/stack.yaml).
+
+### The demo stack
+
+[demo/stack](demo/stack) is a small shop that genuinely breaks: checkout calls payments, payments holds a real Postgres connection pool sized by its deployed config, and a load generator sends 40 requests per second. Prometheus scrapes every service, logs go to Loki, and a deployer ships versioned config changes. A rollback really restores the old values; a restart really restarts the container, and only helps briefly because the bad config persists.
+
+```bash
+docker compose -f demo/stack/docker-compose.yml up -d --build   # or docker-compose
+WAGGLE_CONFIG=config/stack.yaml npm run dev
+node demo/stack/chaos.mjs bad-pool      # ships a harmless change, then the bad one
+node demo/stack/chaos.mjs reset         # back to the seeded config
+```
+
+| Scenario | The bad change | What a correct diagnosis finds |
+|---|---|---|
+| `bad-pool` | payments `DB_POOL_MAX` 50 → 5, after a harmless checkout change | pool pinned at 5/5 with requests queued; `timeout acquiring connection` in payments logs |
+| `slow-timeout` | checkout `PAYMENTS_TIMEOUT_MS` 2000 → 200, after a harmless payments change | payments healthy at ~300 ms; checkout timing out after 200 ms |
+
+### End-to-end drills and the scorecard
+
+`node scripts/drill.mjs bad-pool` runs the whole thing unattended: it starts its own Waggle server against the stack, ships the bad deploy, and plays the operator with a fixed policy (approve a rollback of the deploy that actually broke production, deny any other rollback or restart, approve status posts). It grades from ground truth (the deploy the chaos script shipped and the error rate read straight from Prometheus), never from Waggle's own account, and checks that the incident is detected, the right deploy is identified, production recovers, a finding records the real evidence and the postmortem names the deploy.
+
+`node scripts/eval.mjs --runs 3` repeats the drills per scenario and writes a scorecard to `eval/results/`. Every run makes real model calls.
 
 ## How the router decides
 

@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npx vite build
+      # The demo stack's config must stay valid for the adapters.
+      - run: node --import tsx -e 'import("./server/production/config.ts").then(({ loadConfig, sourceFromConfig }) => sourceFromConfig(loadConfig("config/stack.yaml")))'
+      # The demo stack's services must at least parse.
+      - run: for f in demo/stack/app/*.mjs demo/stack/chaos.mjs scripts/drill.mjs scripts/eval.mjs; do node --check "$f"; done

@@ -106,7 +106,7 @@ export class IncidentCommander {
     this.deps.spawnInvestigators(title);
     this.startTimer();
     this.deps.changed();
-    this.broadcast({ type: "announce", text: anomaly ? anomalyBriefing(anomaly) : `Incident declared: ${title}. Four investigators are on it.` });
+    this.broadcast({ type: "announce", text: anomaly ? anomalyBriefing(anomaly, this.production.health.label) : `Incident declared: ${title}. Four investigators are on it.` });
     this.deps.save();
   }
 

@@ -349,6 +349,9 @@ export class Incident {
           { query: z.string() },
           async ({ query }) => {
             try {
+              // The sample history was written for the simulator's scenarios;
+              // on a real system it would be a misleading hint, not history.
+              if (!this.jamie.configured && !this.source.simulated) return text("No incident history is configured for this production (no Jamie key), so there are no past incidents to search.");
               const hits = this.jamie.configured ? await this.jamie.search(query) : sampleSearch(query);
               if (!hits.length) return text("No past incidents matched.");
               return text(hits.slice(0, 5).map((h) => `${h.meetingDate} · ${h.meetingTitle ?? "Untitled"}\n${h.text}`).join("\n\n"));
