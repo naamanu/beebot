@@ -11,22 +11,22 @@ export function ApprovalCard({ approval, compact = false, label }: { approval: A
   // Compact: one line, so the buttons stay visible in a small live card.
   if (compact) {
     return (
-      <div className="flex items-center gap-2 rounded-r-md border-l-[3px] border-span-http bg-span-http/8 px-2.5 py-1.5" title={approval.summary}>
-        <ShieldAlert className="size-4 shrink-0 text-span-http" />
+      <div className="flex items-center gap-2 rounded-xl border-2 border-ink bg-honey px-2.5 py-1.5 text-ink shadow-hard-sm" title={approval.summary}>
+        <ShieldAlert className="size-4 shrink-0" />
         <span className="min-w-0 flex-1 truncate text-[12.5px]">{approval.summary}</span>
         <Button size="xs" disabled={!connected} onClick={() => send({ type: "approval", id: approval.id, decision: "approve" })}>
           <Check data-icon="inline-start" /> Approve
         </Button>
-        <Button size="xs" variant="outline" disabled={!connected} onClick={() => send({ type: "approval", id: approval.id, decision: "deny" })}>
+        <Button size="xs" variant="outline" className="bg-paper" disabled={!connected} onClick={() => send({ type: "approval", id: approval.id, decision: "deny" })}>
           Deny
         </Button>
       </div>
     );
   }
   return (
-    <div className={cn("flex flex-col gap-2 rounded-r-md border-l-[3px] border-span-http bg-span-http/8", compact ? "p-2.5" : "p-3")}>
+    <div className={cn("flex flex-col gap-2.5 rounded-2xl border-2 border-ink bg-honey text-ink shadow-hard", compact ? "p-2.5" : "p-3.5")}>
       <p className="flex items-start gap-2 text-[13px] leading-snug">
-        <ShieldAlert className="mt-0.5 size-4 shrink-0 text-span-http" />
+        <ShieldAlert className="mt-0.5 size-4 shrink-0" />
         <span>
           <span className="font-semibold">{label ?? `Agent ${approval.agentId}`} wants to:</span> {approval.summary}
         </span>
@@ -35,10 +35,10 @@ export function ApprovalCard({ approval, compact = false, label }: { approval: A
         <Button size="sm" disabled={!connected} onClick={() => send({ type: "approval", id: approval.id, decision: "approve" })}>
           <Check data-icon="inline-start" /> Approve
         </Button>
-        <Button size="sm" variant="outline" disabled={!connected} onClick={() => send({ type: "approval", id: approval.id, decision: "deny" })}>
+        <Button size="sm" variant="outline" className="bg-paper" disabled={!connected} onClick={() => send({ type: "approval", id: approval.id, decision: "deny" })}>
           <X data-icon="inline-start" /> Deny
         </Button>
-        {!compact && <span className="ml-auto text-xs text-muted-foreground">press A / D</span>}
+        {!compact && <span className="ml-auto text-xs font-medium text-ink/70">press A / D</span>}
       </div>
     </div>
   );

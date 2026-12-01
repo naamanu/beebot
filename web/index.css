@@ -1,15 +1,22 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/instrument-sans";
+@import "@fontsource-variable/inter";
 @import "@fontsource/ibm-plex-mono/400.css";
 @import "@fontsource/ibm-plex-mono/500.css";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-    --font-heading: 'Instrument Sans Variable', ui-sans-serif, system-ui, sans-serif;
-    --font-sans: 'Instrument Sans Variable', ui-sans-serif, system-ui, sans-serif;
+    /* Chubbo (Fontshare, loaded in index.html) for headings, Inter for text. */
+    --font-heading: 'Chubbo', 'Iowan Old Style', Georgia, serif;
+    --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+    --color-honey: var(--honey);
+    --color-ink: var(--ink);
+    --color-paper: var(--paper);
+    /* The hard offset shadow: cards and buttons sit on the page like stickers. */
+    --shadow-hard: 4px 4px 0 0 var(--foreground);
+    --shadow-hard-sm: 2px 2px 0 0 var(--foreground);
     --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
     --color-span-agent: var(--span-agent);
     --color-span-chat: var(--span-chat);
@@ -59,94 +66,91 @@
     --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* Briefing: an incident desk, not a dashboard. White paper, ink, hairline
-   rules instead of boxes, one cobalt for action. Status colours carry
-   meaning only: coral is trouble, amber waits on a human, cobalt is
-   recovering (and action), green is healthy. */
+/* Honey: the hive, not a dashboard. Cream paper, dark ink, thick ink
+   outlines with hard offset shadows, and honey for what needs a human:
+   the approval card, the "needs you" button. Status colours carry meaning
+   only: red is trouble, dark honey waits on a human, blue is recovering,
+   green is healthy. From the Waggle design in Framer. */
 :root {
-    --radius: 0.375rem;
-    --background: #ffffff;
-    --foreground: #111216;
-    --card: #ffffff;
-    --card-foreground: #111216;
-    --popover: #ffffff;
-    --popover-foreground: #111216;
-    --primary: #2343f5;
-    --primary-foreground: #ffffff;
-    --secondary: #f5f6f8;
-    --secondary-foreground: #24262c;
-    --muted: #f5f6f8;
-    --muted-foreground: #5f636b;
-    --accent: #f0f2fe;
-    --accent-foreground: #111216;
-    --destructive: #d9432b;
-    --border: #dcdde1;
-    --input: #cfd1d6;
-    --ring: #2343f5;
-    /* Span colors: one per kind of event, deep enough to read on white */
-    --span-agent: #d9432b;
-    --span-chat: #7b3fc4;
-    --span-tool: #12775a;
-    --span-retrieval: #0f7c99;
-    --span-http: #a8700f;
-    --span-workflow: #2343f5;
-    --span-embed: #b8326f;
-    --span-error: #d9432b;
+    --honey: #ffc21a;
+    --ink: #1b1409;
+    --paper: #fffbef;
+    --radius: 0.75rem;
+    --background: #fff4d6;
+    --foreground: #1b1409;
+    --card: #fffbef;
+    --card-foreground: #1b1409;
+    --popover: #fffbef;
+    --popover-foreground: #1b1409;
+    --primary: #1b1409;
+    --primary-foreground: #ffc21a;
+    --secondary: #f7e7bb;
+    --secondary-foreground: #1b1409;
+    --muted: #f7e7bb;
+    --muted-foreground: #6b5b3a;
+    --accent: #ffe7a3;
+    --accent-foreground: #1b1409;
+    --destructive: #c2361b;
+    --border: #cdbe97;
+    --input: #b5a47a;
+    --ring: #1b1409;
+    /* Span colors: one per kind of event, deep enough to read on cream */
+    --span-agent: #c2361b;
+    --span-chat: #7a3fa8;
+    --span-tool: #2e7a47;
+    --span-retrieval: #1f7488;
+    --span-http: #a06500;
+    --span-workflow: #2a5bb8;
+    --span-embed: #b03a6e;
+    --span-error: #c2361b;
     --chart-1: var(--span-chat);
     --chart-2: var(--span-tool);
     --chart-3: var(--span-retrieval);
     --chart-4: var(--span-http);
     --chart-5: var(--span-workflow);
-    --sidebar: #ffffff;
-    --sidebar-foreground: #111216;
-    --sidebar-primary: #2343f5;
-    --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: #f5f6f8;
-    --sidebar-accent-foreground: #111216;
-    --sidebar-border: #dcdde1;
-    --sidebar-ring: #2343f5;
+    --sidebar: #1b1409;
+    --sidebar-foreground: #fff4d6;
+    --sidebar-primary: #ffc21a;
+    --sidebar-primary-foreground: #1b1409;
+    --sidebar-accent: #2c2213;
+    --sidebar-accent-foreground: #fff4d6;
+    --sidebar-border: #3d3020;
+    --sidebar-ring: #ffc21a;
 }
 
+/* Ink: the header (and anything else marked .dark) sits on dark ink. */
 .dark {
-    --background: #101114;
-    --foreground: #f1f1ee;
-    --card: #101114;
-    --card-foreground: #f1f1ee;
-    --popover: #181a1f;
-    --popover-foreground: #f1f1ee;
-    --primary: #8494ff;
-    --primary-foreground: #0b0d1a;
-    --secondary: #181a1f;
-    --secondary-foreground: #e4e4e1;
-    --muted: #181a1f;
-    --muted-foreground: #9ea2a9;
-    --accent: #1b1e2c;
-    --accent-foreground: #f1f1ee;
-    --destructive: #ff7d66;
-    --border: #2a2c32;
-    --input: #34373e;
-    --ring: #8494ff;
-    --span-agent: #ff8f7a;
-    --span-chat: #b993ff;
-    --span-tool: #4cc39b;
-    --span-retrieval: #5cc4dd;
-    --span-http: #e6ad4c;
-    --span-workflow: #8494ff;
-    --span-embed: #f084b4;
-    --span-error: #ff7d66;
+    --background: #1b1409;
+    --foreground: #fff4d6;
+    --card: #2c2213;
+    --card-foreground: #fff4d6;
+    --popover: #2c2213;
+    --popover-foreground: #fff4d6;
+    --primary: #ffc21a;
+    --primary-foreground: #1b1409;
+    --secondary: #2c2213;
+    --secondary-foreground: #fff4d6;
+    --muted: #2c2213;
+    --muted-foreground: #cdbe97;
+    --accent: #3a2d18;
+    --accent-foreground: #fff4d6;
+    --destructive: #ff8a6e;
+    --border: #4a3b22;
+    --input: #5a4a2c;
+    --ring: #ffc21a;
+    --span-agent: #ff8a6e;
+    --span-chat: #c99bf0;
+    --span-tool: #6fd093;
+    --span-retrieval: #6cc8dc;
+    --span-http: #ffc21a;
+    --span-workflow: #8fb0ff;
+    --span-embed: #f290bd;
+    --span-error: #ff8a6e;
     --chart-1: var(--span-chat);
     --chart-2: var(--span-tool);
     --chart-3: var(--span-retrieval);
     --chart-4: var(--span-http);
     --chart-5: var(--span-workflow);
-    --sidebar: #101114;
-    --sidebar-foreground: #f1f1ee;
-    --sidebar-primary: #8494ff;
-    --sidebar-primary-foreground: #0b0d1a;
-    --sidebar-accent: #181a1f;
-    --sidebar-accent-foreground: #f1f1ee;
-    --sidebar-border: #2a2c32;
-    --sidebar-ring: #8494ff;
 }
 
 @layer base {
@@ -160,7 +164,7 @@
     @apply font-sans antialiased;
     }
   h1, h2, h3 {
-    @apply font-heading font-semibold tracking-tight;
+    @apply font-heading font-bold;
     }
   code, kbd, samp, .font-mono {
     font-variant-numeric: slashed-zero;
@@ -176,6 +180,8 @@
 }
 /* Postmortem document */
 @layer components {
+  /* A panel: paper, a 2px ink outline and the hard shadow. */
+  .panel { @apply rounded-2xl border-2 border-foreground bg-card shadow-hard; }
   .task-progress { appearance: none; background: var(--secondary); }
   .task-progress::-webkit-progress-bar { background: var(--secondary); border-radius: 999px; }
   .task-progress::-webkit-progress-value { background: var(--span-tool); border-radius: 999px; }

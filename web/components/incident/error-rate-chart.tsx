@@ -48,11 +48,12 @@ export function ErrorRateChart({ incident }: { incident: IncidentView }) {
               <line x1={x(a.at)} x2={x(a.at)} y1={0} y2={H} className="stroke-span-tool" strokeWidth={1} strokeDasharray="3 3" />
             </g>
           ))}
-          <path d={d} fill="none" className="stroke-span-agent" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+          <path d={`${d} L${W},${y(0)} L0,${y(0)} Z`} className="fill-honey/50" />
+          <path d={d} fill="none" className="stroke-foreground" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
           {h && (
             <>
               <line x1={x(h.t)} x2={x(h.t)} y1={0} y2={H} className="stroke-foreground/30" strokeWidth={1} />
-              <circle cx={x(h.t)} cy={y(h.v)} r={4} className="fill-span-agent stroke-card" strokeWidth={2} />
+              <circle cx={x(h.t)} cy={y(h.v)} r={4} className="fill-honey stroke-foreground" strokeWidth={2} />
             </>
           )}
         </svg>

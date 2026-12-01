@@ -46,7 +46,7 @@ export function IncidentPage({ task }: { task: TaskView }) {
   }, [incident.id, incident.skippedInvestigation?.at]);
 
   return (
-    <article className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-card ring-1 ring-border">
+    <article className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <header className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3">
         <Button variant="ghost" size="icon-sm" onClick={() => setShowIncident(false)} aria-label="Back to production health">
           <ArrowLeft />

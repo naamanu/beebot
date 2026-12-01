@@ -50,7 +50,7 @@ export function EmptyState() {
           <section
             key={k.template}
             className={cn(
-              "flex flex-col gap-3 rounded-xl bg-card p-4 ring-1 ring-border transition-shadow",
+              "flex flex-col gap-3 panel p-4 transition-shadow",
               template === k.template && "ring-2 ring-foreground/25",
             )}
           >

@@ -34,7 +34,7 @@ export function LiveAgentCard({ agent }: { agent: AgentView }) {
   return (
     <article
       className={cn(
-        "relative flex min-h-0 flex-col overflow-hidden rounded-xl bg-card ring-1 ring-border transition-shadow duration-300",
+        "relative flex min-h-0 flex-col overflow-hidden panel transition-shadow duration-300",
         agent.status === "blocked" && "ring-2 ring-span-http/70",
         glow && "shadow-[0_0_0_6px] shadow-span-http/20 ring-2 ring-span-http",
         focused && !glow && "ring-2 ring-foreground/40",

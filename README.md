@@ -294,6 +294,7 @@ All optional; copy `.env.example` to `.env`.
 | `WAGGLE_DATA_DIR`, `WAGGLE_WORK_DIR` | `data/`, the repo root | Where state lives, and the base under which agent workspaces (`.runs/`) are created |
 | `WAGGLE_UI_ORIGINS` | Vite dev origin | Extra allowed UI origins, comma-separated |
 | `JAMIE_API_KEY`, `JAMIE_WEBHOOK_KEY` | unset | Real past-incident search and call notes; webhook auth |
+| `WAGGLE_SERVER_PORT` | `8787` | Which server port the Vite dev UI proxies to, to run a second checkout alongside the first (`PORT=8797 WAGGLE_SERVER_PORT=8797 …`, then `vite --port 5183`, adding that origin to `WAGGLE_UI_ORIGINS`) |
 | `PROMETHEUS_URL`, `DEPLOYER_URL`, `LOKI_URL` | `127.0.0.1` demo ports | Only for `scripts/drill.mjs`, when the stack runs elsewhere |
 
 ## Labs: general and coding tasks

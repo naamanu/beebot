@@ -53,7 +53,7 @@ function SectionHead({ title, note, tone }: { title: string; note?: string; tone
 
 // --- Error rate -------------------------------------------------------------
 
-const chartConfig = { v: { label: "Errors", color: "var(--span-error)" } } satisfies ChartConfig;
+const chartConfig = { v: { label: "Errors", color: "var(--foreground)" } } satisfies ChartConfig;
 const clock = (t: number) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
 
 function ErrorRateCard({ incident }: { incident: IncidentView }) {
@@ -84,12 +84,12 @@ function ErrorRateCard({ incident }: { incident: IncidentView }) {
               <XAxis dataKey="t" type="number" domain={["dataMin", "dataMax"]} scale="time" tickFormatter={(t: number) => clock(t).slice(0, 5)} tickLine={false} axisLine={false} minTickGap={48} />
               <YAxis width={40} tickLine={false} axisLine={false} tickFormatter={(v: number) => `${v}%`} domain={[0, (max: number) => Math.max(10, Math.ceil(max / 5) * 5)]} />
               <ChartTooltip content={<ChartTooltipContent labelFormatter={(_, p) => clock(Number(p?.[0]?.payload?.t))} formatter={(v) => `${Number(v).toFixed(1)}%`} />} />
-              <ReferenceLine y={threshold} stroke="var(--span-http)" strokeDasharray="4 4" />
+              <ReferenceLine y={threshold} stroke="var(--span-error)" strokeDasharray="4 4" />
               {incident.declaredAt >= t0 && <ReferenceLine x={incident.declaredAt} stroke="var(--muted-foreground)" strokeDasharray="2 3" label={{ value: "declared", position: "insideTopRight", fontSize: 11, fill: "var(--muted-foreground)" }} />}
               {actions.map((a) => (
                 <ReferenceLine key={a.at} x={a.at} stroke="var(--primary)" strokeWidth={2} label={{ value: /Rolled back/.test(a.text) ? "rollback" : /Restarted/.test(a.text) ? "restart" : "demo reset", position: "insideTopLeft", fontSize: 11, fill: "var(--primary)" }} />
               ))}
-              <Area dataKey="v" type="linear" stroke="var(--color-v)" strokeWidth={2.25} fill="var(--color-v)" fillOpacity={0.1} isAnimationActive={false} />
+              <Area dataKey="v" type="linear" stroke="var(--color-v)" strokeWidth={2.25} fill="var(--honey)" fillOpacity={0.45} isAnimationActive={false} />
             </AreaChart>
           </ChartContainer>
         )}
@@ -250,16 +250,16 @@ function DecisionCard({ approval, askers, shortcut }: { approval: Approval; aske
   const post = approval.tool === "post_status_update";
   const title = post ? "Post a status update" : approval.summary;
   return (
-    <div className="flex flex-col gap-3 rounded-lg bg-span-http/8 p-4">
+    <div className="flex flex-col gap-3 rounded-2xl border-2 border-ink bg-honey p-4 text-ink shadow-hard">
       <div>
         <p className="text-[16px] font-semibold">{title}</p>
-        <p className="mt-0.5 text-[13.5px] text-muted-foreground">
+        <p className="mt-0.5 text-[13.5px] text-ink/75">
           Asked by {first?.role ?? `agent ${approval.agentId}`}
           {rest.length > 0 && `; ${rest.map((a) => a.role ?? `agent ${a.id}`).join(" and ")} asked for the same`}
           {post && ` · ${String(approval.input.status ?? "")}`}
         </p>
       </div>
-      {post && <blockquote className="rounded-md bg-background p-3 text-[14px] leading-snug">{String(approval.input.message ?? "")}</blockquote>}
+      {post && <blockquote className="rounded-xl border-2 border-ink bg-paper p-3 text-[14px] leading-snug">{String(approval.input.message ?? "")}</blockquote>}
       <div className="flex items-center gap-1.5">
         {askers.map((a) => (
           <Avatar key={a.id} className="size-6"><AvatarFallback className={cn("font-mono text-[11px]", roleStyle(a.role).bg)}>{roleStyle(a.role).initial}</AvatarFallback></Avatar>
@@ -269,10 +269,10 @@ function DecisionCard({ approval, askers, shortcut }: { approval: Approval; aske
         <Button disabled={!connected} onClick={() => decide("approve")}>
           {post ? "Post it" : "Approve"} {shortcut && <Kbd className="bg-primary-foreground/20 text-primary-foreground">A</Kbd>}
         </Button>
-        <Button variant="outline" disabled={!connected} onClick={() => decide("deny")}>
+        <Button variant="outline" className="bg-paper" disabled={!connected} onClick={() => decide("deny")}>
           {post ? "Don't post" : "Deny"} {shortcut && <Kbd>D</Kbd>}
         </Button>
-        {first && <Button variant="ghost" onClick={() => setFocus(first.id)}>See evidence</Button>}
+        {first && <Button variant="ghost" className="hover:bg-ink/10" onClick={() => setFocus(first.id)}>See evidence</Button>}
       </div>
     </div>
   );

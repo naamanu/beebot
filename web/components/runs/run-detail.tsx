@@ -30,7 +30,7 @@ export function RunDetail({ id }: { id: string }) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <header className="flex shrink-0 flex-col gap-3 rounded-xl bg-card px-5 py-4 ring-1 ring-border">
+      <header className="flex shrink-0 flex-col gap-3 panel px-5 py-4">
         <div className="flex items-start gap-3">
           <Button variant="ghost" size="icon-sm" onClick={() => navigate("/runs")} aria-label="Back to all runs">
             <ArrowLeft />
@@ -79,10 +79,10 @@ export function RunDetail({ id }: { id: string }) {
       </header>
 
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_400px]">
-        <section className="flex min-h-0 flex-col overflow-hidden rounded-xl bg-card ring-1 ring-border">
+        <section className="flex min-h-0 flex-col overflow-hidden panel">
           <Waterfall spans={spans} start={start} end={end} selected={span?.id ?? null} onSelect={setSelected} />
         </section>
-        <aside className="flex min-h-0 flex-col overflow-hidden rounded-xl bg-card ring-1 ring-border">
+        <aside className="flex min-h-0 flex-col overflow-hidden panel">
           {span ? <SpanPanel span={span} runStart={run.startedAt} now={now} /> : <p className="p-4 text-sm text-muted-foreground">No spans yet.</p>}
         </aside>
       </div>
@@ -91,7 +91,7 @@ export function RunDetail({ id }: { id: string }) {
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
-  return <div className="grid flex-1 place-items-center rounded-xl bg-card text-sm text-muted-foreground ring-1 ring-border">{children}</div>;
+  return <div className="grid flex-1 place-items-center panel text-sm text-muted-foreground">{children}</div>;
 }
 
 function SpanPanel({ span, runStart, now }: { span: SpanRow; runStart: number; now: number }) {

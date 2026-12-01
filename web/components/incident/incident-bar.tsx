@@ -21,7 +21,7 @@ export function IncidentBar({ incident, inline = false, minimal = false }: { inc
   const end = incident.mitigatedAt ?? incident.skippedInvestigation?.at ?? now;
 
   return (
-    <section className={minimal ? "flex shrink-0 flex-wrap items-center gap-x-6 gap-y-3 border-b border-border pb-5" : "flex shrink-0 flex-wrap items-center gap-x-6 gap-y-3 rounded-xl bg-card px-5 py-3.5 ring-1 ring-border"}>
+    <section className={minimal ? "flex shrink-0 flex-wrap items-center gap-x-6 gap-y-3 border-b border-border pb-5" : "flex shrink-0 flex-wrap items-center gap-x-6 gap-y-3 panel px-5 py-3.5"}>
       <div className="flex min-w-0 items-center gap-3">
         {!inline && (
           <div className={`grid size-9 shrink-0 place-items-center rounded-lg ${open ? "bg-span-agent text-white" : "bg-secondary"}`}>

@@ -63,7 +63,7 @@ export function RunsPage({ taskId = null }: { taskId?: string | null }) {
       </section>
 
       <section className="grid min-h-0 flex-1 grid-rows-[200px_minmax(0,1fr)] gap-3">
-        <div className="flex min-h-0 flex-col rounded-xl bg-card p-4 ring-1 ring-border">
+        <div className="flex min-h-0 flex-col panel p-4">
           <div className="mb-3 flex items-baseline justify-between">
             <h2 className="text-base">Spend per run</h2>
             <span className="text-xs text-muted-foreground">last {Math.min(allRuns.length, 48)} runs · click a bar to open it</span>
@@ -73,7 +73,7 @@ export function RunsPage({ taskId = null }: { taskId?: string | null }) {
           </div>
         </div>
 
-        <div className="flex min-h-0 flex-col overflow-hidden rounded-xl bg-card ring-1 ring-border">
+        <div className="flex min-h-0 flex-col overflow-hidden panel">
           {/* Filters: one row, above the data */}
           <div className="flex flex-wrap items-center gap-2 border-b border-border p-3">
             <h2 className="mr-2 pl-1 text-base">{taskId ? "Runs for this task" : "All runs"}</h2>
@@ -175,7 +175,7 @@ export function RunsPage({ taskId = null }: { taskId?: string | null }) {
 
 function Stat({ label, value, sub }: { label: string; value: string; sub: string }) {
   return (
-    <div className="flex flex-col gap-1 rounded-xl bg-card px-4 py-3 ring-1 ring-border">
+    <div className="flex flex-col gap-1 panel px-4 py-3">
       <span className="text-xs text-muted-foreground">{label}</span>
       <span className="truncate font-heading text-xl tabular-nums">{value}</span>
       <span className="truncate font-mono text-[11px] text-muted-foreground">{sub}</span>

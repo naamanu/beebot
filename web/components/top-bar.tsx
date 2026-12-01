@@ -49,17 +49,15 @@ export function TopBar() {
   const working = tasks.filter((task) => task.status === "working" || task.status === "planning" || task.status === "needs_you").length;
 
   return (
-    <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-3 sm:gap-4 sm:px-5">
+    <header className="dark flex h-14 shrink-0 items-center gap-2 border-b-2 border-ink bg-background px-3 text-foreground sm:gap-4 sm:px-5">
       <div className="flex shrink-0 items-center gap-2.5">
-        <div className="grid size-7 place-items-center rounded-lg bg-primary text-primary-foreground">
-          <Hexagon className="size-4" />
-        </div>
-        <h1 className="hidden text-lg tracking-tight sm:block">Waggle</h1>
+        <Hexagon className="size-6 text-honey" strokeWidth={2.5} aria-hidden />
+        <h1 className="hidden text-xl lowercase sm:block">Waggle</h1>
         <span className="sr-only sm:hidden">Waggle</span>
       </div>
 
       {/* Tabs only with Labs on: otherwise the product is one screen. */}
-      {labs && <nav className="flex items-center gap-1 rounded-lg bg-secondary p-0.5" aria-label="Views">
+      {labs && <nav className="flex items-center gap-1 rounded-full bg-secondary p-1" aria-label="Views">
         {(
           [
             ["/", "Home", route.page === "home" || route.page === "postmortem"],
@@ -72,8 +70,8 @@ export function TopBar() {
             onClick={() => navigate(path)}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "rounded-md px-2.5 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring",
-              active && "bg-card text-foreground shadow-sm ring-1 ring-border",
+              "rounded-full px-3 py-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring",
+              active && "bg-honey font-semibold text-ink hover:text-ink",
             )}
           >
             {label}
@@ -105,7 +103,7 @@ export function TopBar() {
               }
             }}
             aria-label={`${needYou.length} task${needYou.length === 1 ? "" : "s"} need${needYou.length === 1 ? "s" : ""} your attention`}
-            className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-span-http px-2.5 text-xs font-medium text-white hover:bg-span-http/90 focus-visible:outline-2 focus-visible:outline-ring"
+            className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-honey px-2.5 text-xs font-semibold text-ink hover:bg-honey/90 focus-visible:outline-2 focus-visible:outline-ring"
           >
             <Hand className="size-3.5" /> {needYou.length}<span className="hidden min-[400px]:inline">need{needYou.length === 1 ? "s" : ""} you</span>
           </button>

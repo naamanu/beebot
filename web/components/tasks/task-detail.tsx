@@ -83,7 +83,7 @@ function LiveTask({ task, members, embedded }: { task: TaskView; members: AgentV
   const waiting = members.filter((a) => a.approval);
   const rail = waiting.length > 0 || task.needs.some((x) => x.type === "plan") || (mission && !mission.quick && mission.plan) || (task.kind === "incident" && incident);
   return (
-    <article className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-card ring-1 ring-border">
+    <article className="flex min-h-0 flex-1 flex-col overflow-hidden panel">
       {!embedded && <TaskHeader task={task} />}
       {task.kind === "incident" && incident && (
         <div className="border-b border-border px-4 py-3 [&>section]:shadow-none [&>section]:ring-0 [&>section]:p-0">
@@ -100,7 +100,7 @@ function LiveTask({ task, members, embedded }: { task: TaskView; members: AgentV
           ))}
         </div>
         {rail && (
-          <aside className="flex min-h-0 w-80 shrink-0 flex-col gap-4 overflow-y-auto rounded-xl bg-card p-4 ring-1 ring-border [scrollbar-width:thin]">
+          <aside className="flex min-h-0 w-80 shrink-0 flex-col gap-4 overflow-y-auto panel p-4 [scrollbar-width:thin]">
             {waiting.length > 0 && (
               <div className="flex flex-col gap-2">
                 <h3 className="border-b border-span-http pb-1.5 text-[14px] font-semibold text-span-http">Needs you</h3>
@@ -168,7 +168,7 @@ function TaskStory({ task, embedded }: { task: TaskView; embedded: boolean }) {
     .sort((a, b) => b.at - a.at)[0]?.text;
 
   return (
-    <article className={cn("flex min-h-0 flex-1 flex-col overflow-hidden", !embedded && "rounded-xl bg-card ring-1 ring-border")}>
+    <article className={cn("flex min-h-0 flex-1 flex-col overflow-hidden", !embedded && "panel")}>
       {!embedded && <TaskHeader task={task} />}
 
       <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:thin]">

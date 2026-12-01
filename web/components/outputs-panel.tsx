@@ -57,7 +57,7 @@ export function OutputsPanel({ agent, initialFile }: { agent: AgentView; initial
   const current = files.find((f) => f.name === selected) ?? files.find((f) => isMarkdown(f.name)) ?? files[0] ?? null;
 
   return (
-    <aside className="flex min-h-0 w-[420px] shrink-0 flex-col overflow-hidden rounded-xl bg-card ring-1 ring-border">
+    <aside className="flex min-h-0 w-[420px] shrink-0 flex-col overflow-hidden panel">
       <div className="flex items-center justify-between border-b border-border px-4 py-3">
         <h3 className="text-base">Outputs</h3>
         <span className="flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">{query.isFetching && <Loader2 className="size-3 animate-spin" aria-label="Refreshing outputs" />}{files.length} file{files.length === 1 ? "" : "s"}</span>

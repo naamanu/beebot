@@ -102,7 +102,7 @@ export function CommandBar({ simple = false }: { simple?: boolean }) {
     <div className="shrink-0">
       <div
         className={cn(
-          "rounded-2xl bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-12px_rgba(0,0,0,0.12)] ring-1 ring-border transition-shadow focus-within:ring-foreground/25",
+          "rounded-3xl border-2 border-foreground bg-card shadow-hard transition-shadow focus-within:shadow-[6px_6px_0_0_var(--foreground)]",
         )}
       >
         <Confirmation />

@@ -75,7 +75,7 @@ export function TaskList({ tasks }: { tasks: TaskView[] }) {
       </select>
       <Button variant="outline" size="icon-lg" onClick={newTask} aria-label="New task"><Plus /></Button>
     </div>
-    <nav className="hidden min-h-0 w-64 shrink-0 flex-col overflow-hidden rounded-xl bg-card ring-1 ring-border md:flex xl:w-72" aria-label="Tasks">
+    <nav className="hidden min-h-0 w-64 shrink-0 flex-col overflow-hidden panel md:flex xl:w-72" aria-label="Tasks">
       <div className="flex items-center justify-between border-b border-border px-3 py-2.5">
         <h2 className="pl-1 text-base">Tasks <span className="ml-1 font-mono text-xs text-muted-foreground">{tasks.length}</span></h2>
         <Button size="sm" variant={selected === null ? "default" : "outline"} onClick={newTask}>
