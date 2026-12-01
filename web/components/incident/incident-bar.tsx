@@ -7,7 +7,7 @@ import { Pill } from "@/components/pill";
 import { useNow } from "@/hooks/use-now";
 import { navigate } from "@/hooks/use-route";
 import { formatDuration } from "@/lib/spans";
-import { useTower } from "@/lib/store";
+import { useWaggle } from "@/lib/store";
 import { ErrorRateChart } from "./error-rate-chart";
 
 const STATUSES: IncidentStatus[] = ["investigating", "identified", "mitigated", "resolved"];
@@ -15,7 +15,7 @@ const STATUSES: IncidentStatus[] = ["investigating", "identified", "mitigated", 
 // inline: inside a task whose header already shows the title.
 // minimal: the focused incident page shows status and the postmortem itself.
 export function IncidentBar({ incident, inline = false, minimal = false }: { incident: IncidentView; inline?: boolean; minimal?: boolean }) {
-  const send = useTower((s) => s.send);
+  const send = useWaggle((s) => s.send);
   const open = incident.status !== "resolved";
   const now = useNow(1000, open);
   const end = incident.mitigatedAt ?? incident.skippedInvestigation?.at ?? now;

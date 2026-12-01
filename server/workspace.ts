@@ -25,7 +25,7 @@ export function createRun(root: string, template: string): Run {
   cpSync(template, repo, { recursive: true });
   git(repo, "init", "-q", "-b", "main");
   git(repo, "add", "-A");
-  git(repo, "-c", "user.name=Control Tower", "-c", "user.email=tower@localhost", "commit", "-q", "-m", "Initial commit");
+  git(repo, "-c", "user.name=Waggle", "-c", "user.email=waggle@localhost", "commit", "-q", "-m", "Initial commit");
   return { dir, repo };
 }
 
@@ -37,7 +37,7 @@ export function addWorktree(run: Run, agentId: string, baseAgentIds: string[] = 
   const [base, ...others] = [...new Set(baseAgentIds)];
   git(run.repo, "worktree", "add", "-q", "-b", `agent-${agentId}`, dir, base ? `agent-${base}` : "main");
   for (const dependency of others) {
-    git(dir, "-c", "user.name=Control Tower", "-c", "user.email=tower@localhost", "-c", "commit.gpgsign=false", "merge", "--no-edit", `agent-${dependency}`);
+    git(dir, "-c", "user.name=Waggle", "-c", "user.email=waggle@localhost", "-c", "commit.gpgsign=false", "merge", "--no-edit", `agent-${dependency}`);
   }
   return dir;
 }

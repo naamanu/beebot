@@ -58,7 +58,7 @@ test("local server protects controls, restores task-owned data and discards work
   assert.ok(providerAddress && typeof providerAddress === "object");
   const child = spawn(process.execPath, ["--import", "tsx", resolve("server/index.ts")], {
     cwd: resolve("."),
-    env: { ...process.env, PORT: "0", CONTROL_TOWER_DATA_DIR: data, CONTROL_TOWER_WORK_DIR: root, ANTHROPIC_API_KEY: "test-placeholder", ANTHROPIC_BASE_URL: `http://127.0.0.1:${providerAddress.port}`, JAMIE_API_KEY: "" },
+    env: { ...process.env, PORT: "0", WAGGLE_DATA_DIR: data, WAGGLE_WORK_DIR: root, ANTHROPIC_API_KEY: "test-placeholder", ANTHROPIC_BASE_URL: `http://127.0.0.1:${providerAddress.port}`, JAMIE_API_KEY: "" },
     stdio: ["ignore", "pipe", "pipe"],
   });
   let logs = "";
@@ -77,7 +77,7 @@ test("local server protects controls, restores task-owned data and discards work
   });
   const port = await waitFor(() => logs.match(/server on 127\.0\.0\.1:(\d+)/)?.[1], "server startup").catch((error) => { throw new Error(`${error.message}\n${logs}`); });
   const base = `http://127.0.0.1:${port}`;
-  const bootstrap = () => fetch(`${base}/api/session`, { method: "POST", headers: { "x-control-tower": "session" } });
+  const bootstrap = () => fetch(`${base}/api/session`, { method: "POST", headers: { "x-waggle": "session" } });
   const boot = await bootstrap();
   assert.equal(boot.status, 200);
   const cookie = boot.headers.get("set-cookie")!.split(";")[0]!;
@@ -86,11 +86,11 @@ test("local server protects controls, restores task-owned data and discards work
   await t.test("HTTP and WebSocket controls require a trusted local session", async () => {
     assert.equal((await fetch(`${base}/api/runs`)).status, 401);
     assert.equal((await fetch(`${base}/api/session`, { method: "POST" })).status, 403);
-    assert.equal((await fetch(`${base}/api/session`, { method: "POST", headers: { "x-control-tower": "session", origin: "https://untrusted.example" } })).status, 403);
+    assert.equal((await fetch(`${base}/api/session`, { method: "POST", headers: { "x-waggle": "session", origin: "https://untrusted.example" } })).status, 403);
     assert.equal((await api("/api/runs", { headers: { origin: "https://untrusted.example" } })).status, 401);
     assert.equal((await api("/api/runs")).status, 200);
     const hostStatus = await new Promise<number | undefined>((done, reject) => {
-      const req = request(`${base}/api/session`, { method: "POST", headers: { host: "untrusted.example", "x-control-tower": "session" } }, (res) => { res.resume(); done(res.statusCode); });
+      const req = request(`${base}/api/session`, { method: "POST", headers: { host: "untrusted.example", "x-waggle": "session" } }, (res) => { res.resume(); done(res.statusCode); });
       req.on("error", reject); req.end();
     });
     assert.equal(hostStatus, 403);

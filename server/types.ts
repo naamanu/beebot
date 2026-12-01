@@ -106,7 +106,7 @@ export interface IncidentView {
   hasPostmortem: boolean;
   postmortemState: "none" | "writing" | "ready" | "error"; // written automatically on resolve
   jamieMeetingId: string | null;
-  declaredBy: string; // "watchtower" when it declared itself
+  declaredBy: string; // "watcher" when it declared itself
   fixAppliedAt: number | null; // rollback or simulated provider recovery
   recommendation?: IncidentRecommendation;
   skippedInvestigation?: SkippedInvestigation;
@@ -177,7 +177,7 @@ export type ClientMsg =
 
 export type RunStatus = "running" | "success" | "error" | "stopped" | "interrupted";
 
-// OpenTelemetry GenAI span names, plus the two things only Control Tower has.
+// OpenTelemetry GenAI span names, plus the two things only Waggle has.
 export type SpanKind = "invoke_agent" | "chat" | "execute_tool" | "router" | "operator";
 
 export interface RunRow {
@@ -333,7 +333,7 @@ export interface TaskView {
   followUp: boolean; // started from a review call's action items
 }
 
-// --- Proactive: the watchtower and what it proposes ---
+// --- Proactive: the watcher and what it proposes ---
 
 export interface WatchView {
   enabled: boolean;
@@ -347,11 +347,11 @@ export interface WatchView {
   error?: string; // the last check could not reach the backend
 }
 
-// Work the tower suggests on its own, e.g. action items from a review call.
+// Work Waggle suggests on its own, e.g. action items from a review call.
 export interface Proposal {
   id: string;
-  source: "jamie" | "tower";
-  // tower: an evidence-based fix, always scoped to its incident.
+  source: "jamie" | "waggle";
+  // waggle: an evidence-based fix, always scoped to its incident.
   action?: { type: "rollback"; deployId: string };
   incidentId?: string;
   title: string;

@@ -1,11 +1,11 @@
 import WebSocket from "ws";
 
 // CLI clients use the same local session boundary as the browser.
-export async function towerSocket() {
-  const base = process.env.CONTROL_TOWER_URL || "http://127.0.0.1:8787";
+export async function waggleSocket() {
+  const base = process.env.WAGGLE_URL || "http://127.0.0.1:8787";
   const response = await fetch(new URL("/api/session", base), {
     method: "POST",
-    headers: { "x-control-tower": "session" },
+    headers: { "x-waggle": "session" },
   });
   if (!response.ok) throw new Error(`Control session failed (${response.status})`);
   const cookie = response.headers.get("set-cookie")?.split(";")[0];

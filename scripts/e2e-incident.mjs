@@ -1,8 +1,8 @@
 // Drives an incident drill over the WebSocket: declare through the command bar, watch, and
 // approve the first rollback request. Prints a compact log.
-import { towerSocket } from "./tower-socket.mjs";
+import { waggleSocket } from "./waggle-socket.mjs";
 const seconds = Number(process.argv[2] ?? 120);
-const ws = await towerSocket();
+const ws = await waggleSocket();
 const t0 = Date.now();
 const ts = () => `+${((Date.now() - t0) / 1000).toFixed(0).padStart(3)}s`;
 let approved = new Set();

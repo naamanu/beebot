@@ -7,12 +7,12 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/pill";
 import { navigate } from "@/hooks/use-route";
-import { useTower } from "@/lib/store";
+import { useWaggle } from "@/lib/store";
 import { ProposalBanner } from "@/components/proposal-banner";
 import { JamieNotesControls } from "./jamie-notes-controls";
 
 export function PostmortemPage() {
-  const incident = useTower((s) => s.incident);
+  const incident = useWaggle((s) => s.incident);
 
   const existing = useQuery({
     queryKey: ["postmortem", incident?.id],
@@ -32,7 +32,7 @@ export function PostmortemPage() {
   if (!incident) {
     return (
       <div className="grid flex-1 place-items-center rounded-xl bg-card text-sm text-muted-foreground ring-1 ring-foreground/10">
-        No incident in this session. Declare one from the Tower.
+        No incident in this session. Declare one from Home.
       </div>
     );
   }
@@ -43,7 +43,7 @@ export function PostmortemPage() {
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <ProposalBanner />
       <header className="flex shrink-0 flex-wrap items-center gap-3 rounded-xl bg-card px-5 py-4 ring-1 ring-foreground/10">
-        <Button variant="ghost" size="icon-sm" onClick={() => navigate("/")} aria-label="Back to the tower">
+        <Button variant="ghost" size="icon-sm" onClick={() => navigate("/")} aria-label="Back to Waggle">
           <ArrowLeft />
         </Button>
         <div className="min-w-0">

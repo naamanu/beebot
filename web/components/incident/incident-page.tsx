@@ -12,7 +12,7 @@ import { useNow } from "@/hooks/use-now";
 import { navigate } from "@/hooks/use-route";
 import { hasUnconfirmedRecovery, plainIncidentStatus } from "@/lib/incident-status";
 import { formatDuration } from "@/lib/spans";
-import { useTower } from "@/lib/store";
+import { useWaggle } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { SkipInvestigationButton } from "./recommendation-panel";
 import { JamieNotesControls } from "./jamie-notes-controls";
@@ -27,15 +27,15 @@ const TONE: Record<string, string> = {
 // One incident, full screen: what's happening now, what happened, and the
 // write-up. Status reads from what is going on; nobody has to set it.
 export function IncidentPage({ task }: { task: TaskView }) {
-  const incident = useTower((s) => s.incident)!;
-  const agents = useTower((s) => s.agents);
-  const send = useTower((s) => s.send);
-  const connected = useTower((s) => s.connected);
-  const setShowIncident = useTower((s) => s.setShowIncident);
+  const incident = useWaggle((s) => s.incident)!;
+  const agents = useWaggle((s) => s.agents);
+  const send = useWaggle((s) => s.send);
+  const connected = useWaggle((s) => s.connected);
+  const setShowIncident = useWaggle((s) => s.setShowIncident);
   const [tab, setTab] = useState<"live" | "timeline" | "postmortem">("live");
   const open = incident.status !== "resolved";
   const now = useNow(1000, open);
-  const proposals = useTower((s) => s.proposals);
+  const proposals = useWaggle((s) => s.proposals);
   const status = plainIncidentStatus(incident, agents, proposals.some((p) => p.action?.type === "rollback"));
   const early = open && incident.fixAppliedAt === null;
   const canSkip = open && incident.canSkipInvestigation === true;
@@ -52,7 +52,7 @@ export function IncidentPage({ task }: { task: TaskView }) {
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-xl leading-tight">{incident.title}</h1>
           <p className="font-mono text-[11.5px] text-muted-foreground">
-            {incident.declaredBy === "watchtower" ? "Noticed by the tower" : "Declared by you"}
+            {incident.declaredBy === "watcher" ? "Noticed by Waggle" : "Declared by you"}
             {incident.source && <> · {incident.source.label}</>}
             {incident.interrupted && <> · restored after a restart</>} · {hasUnconfirmedRecovery(incident) ? "investigation closed; recovery unconfirmed" : <>customers affected {formatDuration((incident.mitigatedAt ?? (open ? now : incident.timeline.at(-1)?.at ?? now)) - incident.impactAt)}</>}
           </p>
@@ -116,7 +116,7 @@ const KIND_DOT: Record<string, string> = {
 
 // Everything that happened, in order: who said, found, approved and did what.
 function Timeline() {
-  const incident = useTower((s) => s.incident)!;
+  const incident = useWaggle((s) => s.incident)!;
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 [scrollbar-width:thin]">
       <ol className="relative mx-auto flex max-w-3xl flex-col gap-3 border-l border-border pl-6">
@@ -150,7 +150,7 @@ export function Postmortem() {
 }
 
 function PostmortemContent() {
-  const incident = useTower((s) => s.incident)!;
+  const incident = useWaggle((s) => s.incident)!;
   const { data, refetch } = useQuery({
     queryKey: ["postmortem", incident.id, incident.postmortemState],
     queryFn: async () => (await (await fetch("/api/incident/postmortem")).json()) as { markdown: string | null },

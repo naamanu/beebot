@@ -12,15 +12,15 @@ import { useNow } from "@/hooks/use-now";
 import { useTasks } from "@/hooks/use-tasks";
 import { navigate } from "@/hooks/use-route";
 import { STATUS_STYLE, agentName, formatDuration } from "@/lib/spans";
-import { useTower } from "@/lib/store";
+import { useWaggle } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 // The inspector has its own composer so its modal focus boundary contains
 // everything needed to review and steer this agent.
 export function AgentSheet() {
-  const focused = useTower((s) => s.focused);
-  const agents = useTower((s) => s.agents);
-  const setFocus = useTower((s) => s.setFocus);
+  const focused = useWaggle((s) => s.focused);
+  const agents = useWaggle((s) => s.agents);
+  const setFocus = useWaggle((s) => s.setFocus);
   const agent = agents.find((a) => a.id === focused) ?? null;
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   return (
@@ -40,9 +40,9 @@ export function AgentSheet() {
 }
 
 function AgentDetail({ agent, draft, onDraftChange }: { agent: AgentView; draft: string; onDraftChange: (text: string) => void }) {
-  const send = useTower((s) => s.send);
-  const connected = useTower((s) => s.connected);
-  const focusedOutput = useTower((s) => s.focusedOutput);
+  const send = useWaggle((s) => s.send);
+  const connected = useWaggle((s) => s.connected);
+  const focusedOutput = useWaggle((s) => s.focusedOutput);
   const live = agent.status === "working" || agent.status === "starting";
   const now = useNow(1000, live);
   const outputs = useOutputs(agent).data ?? [];

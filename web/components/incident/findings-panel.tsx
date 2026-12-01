@@ -2,12 +2,12 @@ import { AnimatePresence, motion } from "motion/react";
 import type { IncidentView } from "../../../server/types.ts";
 import { Dot } from "@/components/pill";
 import { ApprovalCard } from "./approval-card";
-import { useTower } from "@/lib/store";
+import { useWaggle } from "@/lib/store";
 
 // The commander's side panel during an incident: pending approvals first,
 // then what the investigators have found.
 export function ApprovalsPanel() {
-  const agents = useTower((s) => s.agents);
+  const agents = useWaggle((s) => s.agents);
   const waiting = agents.filter((a) => a.approval);
   if (waiting.length === 0) return null;
   return (

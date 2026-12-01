@@ -1,6 +1,6 @@
 import { Code2, Siren, Sparkles } from "lucide-react";
 import type { Template } from "../../server/types.ts";
-import { useTower } from "@/lib/store";
+import { useWaggle } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 const KINDS: { template: Template; title: string; icon: React.ComponentType<{ className?: string }>; blurb: string; examples: string[] }[] = [
@@ -30,8 +30,8 @@ const KINDS: { template: Template; title: string; icon: React.ComponentType<{ cl
 // The empty board: what kinds of work exist, with examples that fill the
 // command bar (nothing starts until you press Enter).
 export function EmptyState() {
-  const setDraft = useTower((s) => s.setDraft);
-  const template = useTower((s) => s.draft.template);
+  const setDraft = useWaggle((s) => s.setDraft);
+  const template = useWaggle((s) => s.draft.template);
 
   const fill = (t: Template, text: string) => {
     setDraft({ template: t, text });

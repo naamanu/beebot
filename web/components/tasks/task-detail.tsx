@@ -13,7 +13,7 @@ import { useNow } from "@/hooks/use-now";
 import { navigate } from "@/hooks/use-route";
 import { formatCost } from "@/lib/format";
 import { STATUS_STYLE, agentName, currentAction, formatDuration } from "@/lib/spans";
-import { useTower } from "@/lib/store";
+import { useWaggle } from "@/lib/store";
 import { RecommendationPanel } from "@/components/incident/recommendation-panel";
 import { cn } from "@/lib/utils";
 import { TaskStatusLabel } from "./task-status";
@@ -21,20 +21,20 @@ import { LiveAgentCard } from "./live-agent-card";
 
 const isActive = (a: AgentView) => a.status === "working" || a.status === "starting" || a.status === "blocked" || !!a.startsAt;
 
-// While any of its agents is active, a task is shown as a live control tower;
+// While any of its agents is active, a task is shown live;
 // once they've all stopped, as a story you can review.
 // embedded: inside the incident page, which has its own header and status.
 export function TaskDetail({ task, embedded = false }: { task: TaskView; embedded?: boolean }) {
-  const agents = useTower((s) => s.agents);
+  const agents = useWaggle((s) => s.agents);
   const members = task.agentIds.flatMap((id) => agents.filter((a) => a.id === id));
   return members.some(isActive) ? <LiveTask task={task} members={members} embedded={embedded} /> : <TaskStory task={task} embedded={embedded} />;
 }
 
 function TaskHeader({ task }: { task: TaskView }) {
-  const agents = useTower((s) => s.agents);
-  const missions = useTower((s) => s.missions);
-  const send = useTower((s) => s.send);
-  const connected = useTower((s) => s.connected);
+  const agents = useWaggle((s) => s.agents);
+  const missions = useWaggle((s) => s.missions);
+  const send = useWaggle((s) => s.send);
+  const connected = useWaggle((s) => s.connected);
   const mission = task.missionId ? missions.find((m) => m.id === task.missionId) : undefined;
   const members = task.agentIds.flatMap((id) => agents.filter((a) => a.id === id));
   const live = task.status === "working" || task.status === "planning" || task.status === "needs_you";
@@ -72,11 +72,11 @@ function TaskHeader({ task }: { task: TaskView }) {
   );
 }
 
-// The tower: every agent of the task streaming side by side, with what needs
+// Waggle: every agent of the task streaming side by side, with what needs
 // you, the plan and findings in a rail beside them.
 function LiveTask({ task, members, embedded }: { task: TaskView; members: AgentView[]; embedded: boolean }) {
-  const missions = useTower((s) => s.missions);
-  const incident = useTower((s) => s.incident);
+  const missions = useWaggle((s) => s.missions);
+  const incident = useWaggle((s) => s.incident);
   const mission = task.missionId ? missions.find((m) => m.id === task.missionId) : undefined;
   const n = members.length;
   const cols = n === 1 ? 1 : n <= 4 ? 2 : 3;
@@ -130,7 +130,7 @@ function LiveTask({ task, members, embedded }: { task: TaskView; members: AgentV
 }
 
 // The plan as a checklist: each step, who has it, and whether that's done.
-function CompactPlan({ mission, members }: { mission: NonNullable<ReturnType<typeof useTower.getState>["missions"][number]>; members: AgentView[] }) {
+function CompactPlan({ mission, members }: { mission: NonNullable<ReturnType<typeof useWaggle.getState>["missions"][number]>; members: AgentView[] }) {
   const owner = (stepId: string) => mission.allocation?.workstreams.find((w) => w.stepIds.includes(stepId));
   return (
     <div>
@@ -157,9 +157,9 @@ function CompactPlan({ mission, members }: { mission: NonNullable<ReturnType<typ
 // One task as a story, top to bottom: what you asked, what needs you, the
 // plan, the agents, the result, and (collapsed) everything that happened.
 function TaskStory({ task, embedded }: { task: TaskView; embedded: boolean }) {
-  const agents = useTower((s) => s.agents);
-  const missions = useTower((s) => s.missions);
-  const incident = useTower((s) => s.incident);
+  const agents = useWaggle((s) => s.agents);
+  const missions = useWaggle((s) => s.missions);
+  const incident = useWaggle((s) => s.incident);
   const mission = task.missionId ? missions.find((m) => m.id === task.missionId) : undefined;
   const members = task.agentIds.flatMap((id) => agents.filter((a) => a.id === id));
   const failure = mission?.error || members.flatMap((agent) => agent.events)
@@ -278,7 +278,7 @@ function Section({ title, accent = false, children }: { title: string; accent?: 
   );
 }
 
-function PlanSection({ mission }: { mission: NonNullable<ReturnType<typeof useTower.getState>["missions"][number]> }) {
+function PlanSection({ mission }: { mission: NonNullable<ReturnType<typeof useWaggle.getState>["missions"][number]> }) {
   const pending = mission.status === "awaiting_approval" || mission.status === "planning";
   const [open, setOpen] = useState(pending);
   if (mission.status === "planning")
@@ -309,9 +309,9 @@ function PlanSection({ mission }: { mission: NonNullable<ReturnType<typeof useTo
 }
 
 function AgentChip({ agent }: { agent: AgentView }) {
-  const setFocus = useTower((s) => s.setFocus);
-  const send = useTower((s) => s.send);
-  const connected = useTower((s) => s.connected);
+  const setFocus = useWaggle((s) => s.setFocus);
+  const send = useWaggle((s) => s.send);
+  const connected = useWaggle((s) => s.connected);
   const now = useNow(250, !!agent.startsAt);
   const status = STATUS_STYLE[agent.status];
   return (
@@ -339,8 +339,8 @@ function AgentChip({ agent }: { agent: AgentView }) {
 }
 
 function ResultSection({ task }: { task: TaskView }) {
-  const agents = useTower((s) => s.agents);
-  const setFocus = useTower((s) => s.setFocus);
+  const agents = useWaggle((s) => s.agents);
+  const setFocus = useWaggle((s) => s.setFocus);
   const resultAgent = agents.find((a) => a.id === task.resultAgentId);
   const outputQuery = useOutputs(resultAgent ?? ({ id: "", template: "coding", status: "idle" } as AgentView));
   const outputs = outputQuery.data ?? [];

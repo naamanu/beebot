@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatBytesShort } from "@/lib/format";
-import { shouldPlan, useTower } from "@/lib/store";
+import { shouldPlan, useWaggle } from "@/lib/store";
 import { useSelectedTask } from "@/hooks/use-tasks";
 import { agentName, targetLabel } from "@/lib/spans";
 import { cn } from "@/lib/utils";
@@ -27,16 +27,16 @@ export async function uploadFile(file: File): Promise<Upload> {
 // simple: the incident commander's bar. No kinds of work or planning modes:
 // new work there is an incident; with one open, words go to its agents.
 export function CommandBar({ simple = false }: { simple?: boolean }) {
-  const draft = useTower((s) => s.draft);
-  const setDraft = useTower((s) => s.setDraft);
-  const send = useTower((s) => s.send);
-  const connected = useTower((s) => s.connected);
-  const incident = useTower((s) => s.incident);
+  const draft = useWaggle((s) => s.draft);
+  const setDraft = useWaggle((s) => s.setDraft);
+  const send = useWaggle((s) => s.send);
+  const connected = useWaggle((s) => s.connected);
+  const incident = useWaggle((s) => s.incident);
   const input = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const task = useSelectedTask();
-  const selectTask = useTower((s) => s.selectTask);
-  const focused = useTower((s) => s.focused);
+  const selectTask = useWaggle((s) => s.selectTask);
+  const focused = useWaggle((s) => s.focused);
   const preview = usePreview(draft.text, draft.attachments.map((a) => a.name), task?.id ?? null, connected);
 
   // ⌘K / Ctrl+K focuses the bar from anywhere.
@@ -196,7 +196,7 @@ export function CommandBar({ simple = false }: { simple?: boolean }) {
             <>
               <span className="text-[11px] text-muted-foreground">To:</span>
               <span className="inline-flex h-6 min-w-0 max-w-full items-center gap-1.5 rounded-full border border-foreground/20 bg-foreground px-2.5 text-xs text-background sm:max-w-80" title={task.title}>
-                <span className="truncate">{focused ? `${agentName(useTower.getState().agents.find((a) => a.id === focused) ?? { id: focused, role: null })} in ` : ""}{task.title}</span>
+                <span className="truncate">{focused ? `${agentName(useWaggle.getState().agents.find((a) => a.id === focused) ?? { id: focused, role: null })} in ` : ""}{task.title}</span>
               </span>
               <button onClick={() => selectTask(null)} className="rounded text-[11px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring">
                 start a new task instead
@@ -258,7 +258,7 @@ export function CommandBar({ simple = false }: { simple?: boolean }) {
 export function attachFiles(files: FileList | File[], setDraft: (p: Partial<import("@/lib/store").Draft>) => void) {
   for (const file of Array.from(files)) {
     const tempId = `uploading-${crypto.randomUUID()}`;
-    const current = () => useTower.getState().draft;
+    const current = () => useWaggle.getState().draft;
     setDraft({ attachments: [...current().attachments, { id: tempId, name: file.name, size: file.size, uploading: true }] });
     uploadFile(file)
       .then((up) => setDraft({ attachments: current().attachments.map((a) => (a.id === tempId ? up : a)) }))
@@ -342,7 +342,7 @@ function describe(p: RoutePreview, template: Template, hasFiles: boolean, incide
     if (plan) return `plan a ${kind} task${hasFiles ? " on the attached files" : ""}, then decide how many agents`;
     return `new ${kind} agent${hasFiles ? " with the attached files" : ""}`;
   }
-  const a = useTower.getState().agents.find((x) => x.id === p.target);
+  const a = useWaggle.getState().agents.find((x) => x.id === p.target);
   const who = p.target === "all" ? "all agents" : a ? agentName(a) : `agent ${p.target}`;
   const verb = { assign: "next task", stop: "stop / deny", correct: "correction", approve: "approve", rule: "rule", incident: "incident", report: "report back", chatter: "" }[p.intent];
   return `${who} · ${verb}`;
@@ -351,9 +351,9 @@ function describe(p: RoutePreview, template: Template, hasFiles: boolean, incide
 // What happened to the last instruction, in one line: replaces the old
 // decisions column. Shows the question when the router asks back.
 function Confirmation() {
-  const latest = useTower((s) => s.feed[0]);
-  const announced = useTower((s) => s.lastAnnouncement);
-  const agents = useTower((s) => s.agents);
+  const latest = useWaggle((s) => s.feed[0]);
+  const announced = useWaggle((s) => s.lastAnnouncement);
+  const agents = useWaggle((s) => s.agents);
   const now = useNowTick(1000);
   // What Waggle said on its own (briefings, detections) shows here too.
   if (announced && now - announced.at < 12_000 && (!latest || announced.at > latest.at)) {

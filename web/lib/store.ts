@@ -23,14 +23,14 @@ export interface Draft {
   plan: PlanMode; // auto: plan multi-part requests, start short ones right away
 }
 
-interface TowerState {
+interface WaggleState {
   connected: boolean;
   connectionStatus: "connecting" | "connected" | "reconnecting";
   agents: AgentView[];
   rules: string[];
   incident: IncidentView | null;
-  watch: WatchView | null; // production, as the watchtower sees it
-  proposals: Proposal[]; // work the tower suggests
+  watch: WatchView | null; // production, as the watcher sees it
+  proposals: Proposal[]; // work Waggle suggests
   lastAnnouncement: { text: string; at: number } | null; // what Waggle last told the operator
   labs: boolean; // General and Code tasks: off by default, the product is the incident commander
   setLabs: (on: boolean) => void;
@@ -61,7 +61,7 @@ function rememberUtterance(text: string): void {
   if (pendingUtterances.size > 30) pendingUtterances.delete(pendingUtterances.values().next().value!);
 }
 
-export const useTower = create<TowerState>()((set, get) => ({
+export const useWaggle = create<WaggleState>()((set, get) => ({
   connected: false,
   connectionStatus: "connecting",
   agents: [],
@@ -73,7 +73,7 @@ export const useTower = create<TowerState>()((set, get) => ({
   labs: readLabs(),
   setLabs: (on) => {
     try {
-      localStorage.setItem("control-tower:labs", on ? "1" : "0");
+      localStorage.setItem("waggle:labs", on ? "1" : "0");
     } catch {
       // storage unavailable: the setting lasts for this tab only
     }
@@ -113,7 +113,7 @@ export const useTower = create<TowerState>()((set, get) => ({
 }));
 
 function handle(m: ServerMsg): void {
-  const set = useTower.setState;
+  const set = useWaggle.setState;
   switch (m.type) {
     case "state":
       set((s) => ({
@@ -154,7 +154,7 @@ function handle(m: ServerMsg): void {
         return { feed };
       });
       if (pendingUtterances.delete(m.verdict.utterance.trim()) && m.verdict.action === "applied" && m.verdict.intent !== "rule" && m.verdict.intent !== "incident") {
-        const { agents, setFocus } = useTower.getState();
+        const { agents, setFocus } = useWaggle.getState();
         if (agents.some((agent) => agent.id === m.verdict.target)) {
           setFocus(m.verdict.target);
           navigate("/");
@@ -185,7 +185,7 @@ function handle(m: ServerMsg): void {
   }
 }
 
-export function connectTower(): () => void {
+export function connectWaggle(): () => void {
   let retry: ReturnType<typeof setTimeout> | undefined;
   let closed = false;
   let hasConnected = false;
@@ -193,12 +193,12 @@ export function connectTower(): () => void {
   const abort = new AbortController();
   const retryConnection = () => {
     pendingUtterances.clear();
-    useTower.setState({ connected: false, connectionStatus: hasConnected ? "reconnecting" : "connecting" });
+    useWaggle.setState({ connected: false, connectionStatus: hasConnected ? "reconnecting" : "connecting" });
     if (!closed) retry = setTimeout(() => void open(), 1000);
   };
   const open = async () => {
     try {
-      const response = await fetch("/api/session", { method: "POST", headers: { "x-control-tower": "session" }, signal: abort.signal });
+      const response = await fetch("/api/session", { method: "POST", headers: { "x-waggle": "session" }, signal: abort.signal });
       if (!response.ok) throw new Error("Could not establish the control session.");
     } catch {
       if (!closed) retryConnection();
@@ -210,8 +210,8 @@ export function connectTower(): () => void {
     ownedSocket = ws;
     ws.onopen = () => {
       hasConnected = true;
-      useTower.setState({ connected: true, connectionStatus: "connected" });
-      const { focused } = useTower.getState();
+      useWaggle.setState({ connected: true, connectionStatus: "connected" });
+      const { focused } = useWaggle.getState();
       if (focused) ws.send(JSON.stringify({ type: "focus", id: focused }));
     };
     ws.onclose = () => {
@@ -231,11 +231,11 @@ export function connectTower(): () => void {
 }
 
 // Dev-only handle for poking at UI states from the console.
-if (import.meta.env?.DEV) (window as unknown as { __tower: typeof useTower }).__tower = useTower;
+if (import.meta.env?.DEV) (window as unknown as { __waggle: typeof useWaggle }).__waggle = useWaggle;
 
 function readLabs(): boolean {
   try {
-    return localStorage.getItem("control-tower:labs") === "1";
+    return localStorage.getItem("waggle:labs") === "1";
   } catch {
     return false;
   }

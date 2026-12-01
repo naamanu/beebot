@@ -9,7 +9,7 @@ import type { IncidentRecommendation, IncidentView } from "../server/types.ts";
 const incident: IncidentView = {
   id: "inc", title: "Checkout", severity: "SEV1", status: "investigating", declaredAt: 0, impactAt: 0, mitigatedAt: null, errorRate: [],
   findings: [{ at: 1, agentId: "1", role: "Logs", text: "External provider returned 503; local pool is healthy." }],
-  timeline: [], statusPosts: [], hasPostmortem: false, postmortemState: "none", jamieMeetingId: null, declaredBy: "watchtower", fixAppliedAt: null, canSkipInvestigation: true,
+  timeline: [], statusPosts: [], hasPostmortem: false, postmortemState: "none", jamieMeetingId: null, declaredBy: "watcher", fixAppliedAt: null, canSkipInvestigation: true,
 };
 const base: IncidentRecommendation = { state: "none", decision: null, error: null, costUsd: 0 };
 const render = (recommendation: IncidentRecommendation) => renderToStaticMarkup(createElement(RecommendationPanel, { incident: { ...incident, recommendation } }));

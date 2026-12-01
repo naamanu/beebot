@@ -8,7 +8,7 @@ import { HttpError } from "../protocol.ts";
 import { isRecovered } from "../tasks.ts";
 import type { IncidentStatus, IncidentView, Proposal, RunRow, ServerMsg, WatchView } from "../types.ts";
 import { closingBriefing, incidentBriefing, type BriefingState } from "../watch/briefing.ts";
-import { Watchtower, anomalyBriefing, type Anomaly } from "../watch/watchtower.ts";
+import { Watcher, anomalyBriefing, type Anomaly } from "../watch/watcher.ts";
 import { Incident, type IncidentRecord } from "./incident.ts";
 import type { Jamie, JamieMeeting } from "./jamie.ts";
 import { writePostmortem } from "./postmortem.ts";
@@ -35,12 +35,12 @@ export interface CommanderDeps {
 
 const capitalize = (s: string) => (s ? `${s[0]!.toUpperCase()}${s.slice(1)}` : s);
 
-// Owns the active incident from detection to postmortem: the watchtower,
+// Owns the active incident from detection to postmortem: the watcher,
 // declarations, evidence reviews and fix proposals, briefings, Jamie
 // follow-ups and persistence.
 export class IncidentCommander {
   incident: Incident | null = null;
-  readonly watchtower: Watchtower;
+  readonly watcher: Watcher;
   private callNotes: JamieMeeting | null = null; // the war-room call, from Jamie
   private proposals: Proposal[] = [];
   private timer: ReturnType<typeof setInterval> | undefined;
@@ -51,7 +51,7 @@ export class IncidentCommander {
   private checking: Promise<void> | null = null;
 
   constructor(private deps: CommanderDeps) {
-    this.watchtower = new Watchtower(deps.production, (a) => this.onAnomaly(a));
+    this.watcher = new Watcher(deps.production, (a) => this.onAnomaly(a));
   }
 
   private get production(): ProductionSource {
@@ -69,7 +69,7 @@ export class IncidentCommander {
   }
 
   watchView(): WatchView {
-    return this.watchtower.view();
+    return this.watcher.view();
   }
 
   openProposals(): Proposal[] {
@@ -91,7 +91,7 @@ export class IncidentCommander {
   // --- Lifecycle ---
 
   // Start an incident with four investigators. Other tasks keep running.
-  // by "watchtower": declared proactively on the production being watched.
+  // by "watcher": declared proactively on the production being watched.
   declare(title: string, { by = "commander", anomaly = null as Anomaly | null } = {}): void {
     // Only the previous incident's investigators are replaced.
     this.deps.closeInvestigators();
@@ -118,8 +118,8 @@ export class IncidentCommander {
       if (!saved) return;
       const incident = new Incident(saved.title, saved.severity, this.deps.jamie, () => this.broadcastIncident(), this.production, { restore: saved });
       this.incident = incident;
-      incident.log("instruction", "Server restarted: this incident was restored from disk. Its investigators did not resume; start new work or resolve it when ready.", "tower");
-      if (saved.source.id !== this.production.id) incident.log("instruction", `Production source changed from ${saved.source.label} to ${this.production.label}; live metrics now come from the new source.`, "tower");
+      incident.log("instruction", "Server restarted: this incident was restored from disk. Its investigators did not resume; start new work or resolve it when ready.", "waggle");
+      if (saved.source.id !== this.production.id) incident.log("instruction", `Production source changed from ${saved.source.label} to ${this.production.label}; live metrics now come from the new source.`, "waggle");
       void incident.refresh();
       this.startTimer();
       console.log(`Restored open incident ${saved.id}: ${saved.title}`);
@@ -155,7 +155,7 @@ export class IncidentCommander {
     for (const a of this.deps.investigators().filter((x) => x.status === "working")) void a.stop("Stood down by the commander");
     incident.log("status", "Stood down: called off by the commander", by);
     this.setStatus("resolved", by);
-    this.watchtower.disarm();
+    this.watcher.disarm();
     this.broadcast({ type: "announce", text: "Standing down. I'll keep watching production." });
   }
 
@@ -185,7 +185,7 @@ export class IncidentCommander {
       this.dismissFixes(incident.id);
       // Replaced or reset while still open: record that, so it isn't restored later.
       if (incident.status !== "resolved") {
-        incident.timeline.push({ at: Date.now(), kind: "status", text: "Closed without resolution: replaced by a new incident or a session reset", by: "tower" });
+        incident.timeline.push({ at: Date.now(), kind: "status", text: "Closed without resolution: replaced by a new incident or a session reset", by: "waggle" });
         incident.status = "resolved";
         this.persist();
       }
@@ -233,7 +233,7 @@ export class IncidentCommander {
     if (view.status === "resolved" || incident.fixAppliedAt === null || !isRecovered(view)) return;
     this.recoveryAnnouncedFor = view.id;
     const back = `${capitalize(this.production.health.label)} are back to normal`;
-    incident.log("status", back, "tower");
+    incident.log("status", back, "waggle");
     this.broadcast({ type: "announce", text: `${back}. Resolve the incident when you're ready to close it.` });
   }
 
@@ -256,7 +256,7 @@ export class IncidentCommander {
 
   // --- Watching production ---
 
-  // The watchtower looks at production every few seconds, unasked. A slow
+  // The watcher looks at production every few seconds, unasked. A slow
   // backend never stacks checks.
   startWatching(intervalMs = 5000): void {
     this.checkProduction();
@@ -265,25 +265,25 @@ export class IncidentCommander {
   }
 
   checkProduction(): void {
-    this.checking ??= this.watchtower.check()
-      .then(() => this.broadcast({ type: "watch", watch: this.watchtower.view() }))
-      .catch((err) => console.warn(`Watchtower check failed: ${(err as Error).message}`))
+    this.checking ??= this.watcher.check()
+      .then(() => this.broadcast({ type: "watch", watch: this.watcher.view() }))
+      .catch((err) => console.warn(`Watcher check failed: ${(err as Error).message}`))
       .finally(() => { this.checking = null; });
   }
 
   setWatching(on: boolean): void {
-    this.watchtower.enabled = on;
-    this.broadcast({ type: "watch", watch: this.watchtower.view() });
+    this.watcher.enabled = on;
+    this.broadcast({ type: "watch", watch: this.watcher.view() });
     this.broadcast({ type: "announce", text: on ? "Watching production." : "I've stopped watching production." });
   }
 
-  // The watchtower saw a sustained spike: act on it unless an incident is open.
+  // The watcher saw a sustained spike: act on it unless an incident is open.
   private onAnomaly(a: Anomaly): void {
     if (this.incident && this.incident.status !== "resolved") return;
     const label = this.production.health.label;
     const title = `${capitalize(label)} at ${Math.round(a.errorRate)}%${a.suspect ? ` after deploy #${a.suspect.id}` : ""}`;
-    this.declare(title, { by: "watchtower", anomaly: a });
-    this.incident?.log("finding", `Watchtower: ${label} at ${a.errorRate.toFixed(1)}% sustained since ${new Date(a.since).toLocaleTimeString()}${a.suspect ? `; most recent deploy before it: #${a.suspect.id} (${a.suspect.service}, ${a.suspect.author})` : ""}.`, "watchtower");
+    this.declare(title, { by: "watcher", anomaly: a });
+    this.incident?.log("finding", `Watcher: ${label} at ${a.errorRate.toFixed(1)}% sustained since ${new Date(a.since).toLocaleTimeString()}${a.suspect ? `; most recent deploy before it: #${a.suspect.id} (${a.suspect.service}, ${a.suspect.author})` : ""}.`, "watcher");
   }
 
   // --- Demo drills (simulator only) ---
@@ -331,7 +331,7 @@ export class IncidentCommander {
     incident.skipInvestigation(by);
     this.setStatus("resolved", by);
     // The explicit demo reset is immediate; refresh health and re-arm the
-    // watchtower now so the UI and next drill don't wait for the next tick.
+    // watcher now so the UI and next drill don't wait for the next tick.
     this.checkProduction();
   }
 
@@ -368,16 +368,16 @@ export class IncidentCommander {
       if (!decision) {
         this.deps.changed();
         if (current.review.view.state === "error") {
-          current.log("recommendation", `Evidence review failed: ${current.review.view.error}. No fix proposed.`, "tower");
+          current.log("recommendation", `Evidence review failed: ${current.review.view.error}. No fix proposed.`, "waggle");
           this.broadcast({ type: "notice", level: "error", text: "The evidence review failed. No fix was proposed. Retry it from the incident view." });
         }
         return;
       }
       const citations = decision.findingIds.map((id) => `Finding ${id}: ${evidence.findings.find((f) => f.id === id)!.text}`);
-      current.log("recommendation", `${decision.action === "rollback" ? `Recommend rolling back #${decision.deployId}` : "Further investigation needed"}: ${decision.reason}${citations.length ? `\n${citations.join("\n")}` : ""}${decision.missingEvidence.length ? `\nNext checks: ${decision.missingEvidence.join("; ")}` : ""}`, "tower");
+      current.log("recommendation", `${decision.action === "rollback" ? `Recommend rolling back #${decision.deployId}` : "Further investigation needed"}: ${decision.reason}${citations.length ? `\n${citations.join("\n")}` : ""}${decision.missingEvidence.length ? `\nNext checks: ${decision.missingEvidence.join("; ")}` : ""}`, "waggle");
       if (decision.action === "rollback") {
         const proposal: Proposal = {
-          id: randomUUID().slice(0, 8), source: "tower", incidentId: current.id,
+          id: randomUUID().slice(0, 8), source: "waggle", incidentId: current.id,
           title: `Roll back deploy #${decision.deployId}?`,
           items: [decision.reason, ...citations], createdAt: Date.now(), status: "open",
           action: { type: "rollback", deployId: decision.deployId! },
@@ -412,12 +412,12 @@ export class IncidentCommander {
       current.log("approval", `Approved: roll back deploy #${deployId}`, "commander");
       this.deps.changed();
       this.deps.save();
-      void current.rollback(deployId, "tower").then(
+      void current.rollback(deployId, "waggle").then(
         (result) => this.broadcast(result.ok
           ? { type: "announce", text: `Rolling back deploy ${deployId}. I'll tell you when errors are back to normal.` }
           : { type: "notice", level: "error", text: `The rollback did not go through: ${result.message}` }),
         (err) => {
-          current.log("action", `Rollback of #${deployId} failed: ${(err as Error).message}`, "tower");
+          current.log("action", `Rollback of #${deployId} failed: ${(err as Error).message}`, "waggle");
           this.broadcast({ type: "notice", level: "error", text: `The rollback failed: ${(err as Error).message}` });
         },
       );
@@ -440,7 +440,7 @@ export class IncidentCommander {
 
   // --- Jamie and the postmortem ---
 
-  // Action items from a review call become suggested work: the tower offers,
+  // Action items from a review call become suggested work: Waggle offers,
   // the commander decides.
   private proposeFollowUps(notes: JamieMeeting): number {
     const items = notes.tasks.filter((t) => !t.completed).map((t) => (t.assignee?.name ? `${t.content} (owner: ${t.assignee.name})` : t.content));

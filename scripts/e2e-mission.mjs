@@ -1,8 +1,8 @@
 // Drives a planned mission: sends a task with Plan first, approves the plan
 // through the command bar when it is ready, and logs the allocation and each agent's progress.
-import { towerSocket } from "./tower-socket.mjs";
+import { waggleSocket } from "./waggle-socket.mjs";
 const [task, template = "coding", seconds = "300"] = process.argv.slice(2);
-const ws = await towerSocket();
+const ws = await waggleSocket();
 const t0 = Date.now();
 const ts = () => `+${((Date.now() - t0) / 1000).toFixed(0).padStart(3)}s`;
 let approved = false;

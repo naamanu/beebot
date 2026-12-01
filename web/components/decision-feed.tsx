@@ -4,11 +4,11 @@ import type { RouteVerdict } from "../../server/types.ts";
 import { Dot, Pill } from "@/components/pill";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { INTENT_STYLE, formatDuration, targetLabel } from "@/lib/spans";
-import { useTower, type FeedItem } from "@/lib/store";
+import { useWaggle, type FeedItem } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 export function DecisionFeed() {
-  const feed = useTower((s) => s.feed);
+  const feed = useWaggle((s) => s.feed);
 
   return (
     <section className="flex min-h-0 flex-1 flex-col">

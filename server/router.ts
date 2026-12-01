@@ -6,7 +6,7 @@ import type { AgentView, IncidentAction, IncidentView, Intent, MissionView, Rout
 
 // The decision engine samples N votes from the same model. Agreement gates
 // routing; it is not a calibrated probability of correctness. With the default
-// settings, 3 of 5 matching votes act; otherwise the tower asks the operator.
+// settings, 3 of 5 matching votes act; otherwise Waggle asks the operator.
 
 const INTENTS = ["assign", "stop", "correct", "approve", "rule", "incident", "report", "chatter"] as const;
 const INCIDENT_ACTIONS = ["none", "declare", "identified", "mitigated", "resolved", "stand_down"] as const;
@@ -22,7 +22,7 @@ export interface RouterContext {
   pendingPlan?: MissionView | null; // a plan waiting for the operator's approval
   viewingTask?: string | null; // title of the task the operator has open
   newTaskMode?: boolean; // no task open: the command bar is starting new work
-  pendingProposal?: { title: string; items: string[] } | null; // work the tower suggested
+  pendingProposal?: { title: string; items: string[] } | null; // work Waggle suggested
 }
 
 export class Router {
@@ -240,7 +240,7 @@ ${ctx.focused ? `\nThe operator has agent ${ctx.focused} open full-screen. An in
     : ""
 }${planBlock(ctx.pendingPlan)}${
   ctx.pendingProposal
-    ? `\n<suggested_work>\nThe tower suggested: ${ctx.pendingProposal.title}\n${ctx.pendingProposal.items.map((i) => `- ${i}`).join("\n")}\nTo answer it, use target "proposal": "approve", "yes", "do it", "start the follow-ups", "roll it back" → approve; "no", "skip those", "not now" → stop. A bare yes or "approve" with no agent waiting for approval is for the suggestion.\n</suggested_work>\n`
+    ? `\n<suggested_work>\nWaggle suggested: ${ctx.pendingProposal.title}\n${ctx.pendingProposal.items.map((i) => `- ${i}`).join("\n")}\nTo answer it, use target "proposal": "approve", "yes", "do it", "start the follow-ups", "roll it back" → approve; "no", "skip those", "not now" → stop. A bare yes or "approve" with no agent waiting for approval is for the suggestion.\n</suggested_work>\n`
     : ""
 }${
   ctx.attachments?.length

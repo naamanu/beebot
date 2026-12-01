@@ -27,5 +27,5 @@ if (!args.includes("--send")) {
   const body = await response.text();
   if (!response.ok) throw new Error(`Jamie webhook failed (${response.status}): ${body}`);
   console.log(`Local webhook response (${response.status}): ${body}`);
-  console.log("With an incident still loaded, the tower attaches the notes and offers three follow-ups. Agents start only if you accept the proposal. The current endpoint also returns OK when no incident is loaded; verify the proposal in the UI.");
+  console.log("With an incident still loaded, Waggle attaches the notes and offers three follow-ups. Agents start only if you accept the proposal. The current endpoint also returns OK when no incident is loaded; verify the proposal in the UI.");
 }

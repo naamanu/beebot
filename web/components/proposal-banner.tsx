@@ -1,14 +1,14 @@
 import { Lightbulb, Play, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { navigate } from "@/hooks/use-route";
-import { useTower } from "@/lib/store";
+import { useWaggle } from "@/lib/store";
 
-// Work the tower suggested on its own, e.g. action items from a review call.
+// Work Waggle suggested on its own, e.g. action items from a review call.
 // It only offers; nothing starts until the commander says so.
 export function ProposalBanner() {
-  const proposals = useTower((s) => s.proposals);
-  const send = useTower((s) => s.send);
-  const connected = useTower((s) => s.connected);
+  const proposals = useWaggle((s) => s.proposals);
+  const send = useWaggle((s) => s.send);
+  const connected = useWaggle((s) => s.connected);
   const p = proposals[0];
   if (!p) return null;
   return (
@@ -22,7 +22,7 @@ export function ProposalBanner() {
           ))}
         </ul>
         <p className="mt-1.5 text-xs text-muted-foreground">
-          {p.action ? "Proposed by the tower. Say “approve” or press A." : `Suggested by the tower${p.source === "jamie" ? " from Jamie's call notes" : ""}. Or say “start the follow-ups”.`}
+          {p.action ? "Proposed by Waggle. Say “approve” or press A." : `Suggested by Waggle${p.source === "jamie" ? " from Jamie's call notes" : ""}. Or say “start the follow-ups”.`}
         </p>
       </div>
       <div className="flex shrink-0 gap-2">

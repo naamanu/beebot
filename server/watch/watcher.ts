@@ -16,7 +16,7 @@ export interface WatchOptions {
 // Watches production without being asked. A sustained breach of the source's
 // health signal is an anomaly; it fires once, then re-arms only after
 // production has been healthy again.
-export class Watchtower {
+export class Watcher {
   enabled = true;
   private breaches: number[] = []; // timestamps of consecutive breaching checks
   private armed = true;
@@ -108,7 +108,7 @@ function ago(ms: number): string {
 
 const clock = (t: number) => new Date(t).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
-// What the tower says when it acts on its own.
+// What Waggle says when it acts on its own.
 export function anomalyBriefing(a: Anomaly): string {
   const rate = `${Math.round(a.errorRate)} percent`;
   const cause = a.suspect ? `, ${ago(a.since - a.suspect.at)} after deploy ${a.suspect.id} to ${a.suspect.service} by ${a.suspect.author}` : "";

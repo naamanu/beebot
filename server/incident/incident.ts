@@ -91,7 +91,7 @@ export interface IncidentRecord {
 
 export interface IncidentOptions {
   declaredBy?: string;
-  detectedAt?: number | null; // first breaching sample, when the watchtower declared it
+  detectedAt?: number | null; // first breaching sample, when the watcher declared it
   restore?: IncidentRecord;
 }
 
@@ -148,7 +148,7 @@ export class Incident {
     }
     this.id = `inc-${Date.now().toString(36)}`;
     this.declaredAt = Date.now();
-    this.log("declared", this.declaredBy === "watchtower" ? `Detected and declared by the watchtower: ${title}` : `Incident declared: ${title}`, this.declaredBy);
+    this.log("declared", this.declaredBy === "watcher" ? `Detected and declared by the watcher: ${title}` : `Incident declared: ${title}`, this.declaredBy);
   }
 
   log(kind: TimelineEntry["kind"], text: string, by: string, at = Date.now()): void {

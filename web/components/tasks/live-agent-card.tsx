@@ -7,16 +7,16 @@ import { Dot } from "@/components/pill";
 import { ApprovalCard } from "@/components/incident/approval-card";
 import { useNow } from "@/hooks/use-now";
 import { EVENT_STYLE, STATUS_STYLE, agentName, currentAction, formatDuration, splitTool } from "@/lib/spans";
-import { useTower } from "@/lib/store";
+import { useWaggle } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
-// One agent's live stream in the tower: who it is, what it's doing now, and
+// One agent's live stream in Waggle: who it is, what it's doing now, and
 // its recent activity scrolling by. Glows when you steer it.
 export function LiveAgentCard({ agent }: { agent: AgentView }) {
-  const setFocus = useTower((s) => s.setFocus);
-  const send = useTower((s) => s.send);
-  const steeredAt = useTower((s) => s.steeredAt[agent.id] ?? 0);
-  const focused = useTower((s) => s.focused === agent.id);
+  const setFocus = useWaggle((s) => s.setFocus);
+  const send = useWaggle((s) => s.send);
+  const steeredAt = useWaggle((s) => s.steeredAt[agent.id] ?? 0);
+  const focused = useWaggle((s) => s.focused === agent.id);
   const live = agent.status === "working" || agent.status === "starting" || !!agent.startsAt;
   const now = useNow(1000, live);
   const [glow, setGlow] = useState(false);

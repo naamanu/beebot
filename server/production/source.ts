@@ -1,5 +1,5 @@
-// The production system Control Tower watches and acts on. Investigators,
-// the watchtower and the evidence review reach production only through this
+// The production system Waggle watches and acts on. Investigators,
+// the watcher and the evidence review reach production only through this
 // interface, so the Shopfront simulator and real backends (Prometheus/Loki,
 // GitHub deploys) are interchangeable.
 //
@@ -37,7 +37,7 @@ export interface MetricInfo {
   description: string; // shown to the agents, e.g. "error_rate (%)"
 }
 
-// The one signal the watchtower watches for a sustained breach.
+// The one signal the watcher watches for a sustained breach.
 export interface HealthSignal {
   service: string;
   metric: string;

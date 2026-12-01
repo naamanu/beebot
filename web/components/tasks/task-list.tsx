@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { useNow } from "@/hooks/use-now";
 import { formatAgo } from "@/lib/format";
 import { agentName } from "@/lib/spans";
-import { useTower } from "@/lib/store";
+import { useWaggle } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { TASK_STATUS, TaskStatusIcon } from "./task-status";
 
@@ -20,10 +20,10 @@ const GROUPS: { label: string; statuses: TaskStatus[] }[] = [
 const KIND_ICON = { general: Sparkles, coding: Code2, incident: Siren };
 
 export function TaskList({ tasks }: { tasks: TaskView[] }) {
-  const selected = useTower((s) => s.selectedTaskId);
-  const selectTask = useTower((s) => s.selectTask);
-  const agents = useTower((s) => s.agents);
-  const setFocus = useTower((s) => s.setFocus);
+  const selected = useWaggle((s) => s.selectedTaskId);
+  const selectTask = useWaggle((s) => s.selectTask);
+  const agents = useWaggle((s) => s.agents);
+  const setFocus = useWaggle((s) => s.setFocus);
   const now = useNow(30_000);
   const [search, setSearch] = useState("");
   const matching = tasks.filter((task) => `${task.title} ${task.request}`.toLowerCase().includes(search.trim().toLowerCase()));
@@ -44,7 +44,7 @@ export function TaskList({ tasks }: { tasks: TaskView[] }) {
       if (e.altKey && (e.key === "ArrowDown" || e.key === "ArrowUp") && tasks.length) {
         if (document.querySelector('[role="dialog"]')) return;
         e.preventDefault();
-        const i = tasks.findIndex((t) => t.id === useTower.getState().selectedTaskId);
+        const i = tasks.findIndex((t) => t.id === useWaggle.getState().selectedTaskId);
         const next = e.key === "ArrowDown" ? Math.min(tasks.length - 1, i + 1) : Math.max(0, i - 1);
         selectTask(tasks[next < 0 ? 0 : next]!.id);
       }

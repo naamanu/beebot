@@ -31,8 +31,8 @@ const AGENT_MODEL = process.env.AGENT_MODEL || "claude-opus-5-5";
 const ROUTER_MODEL = process.env.ROUTER_MODEL || "claude-haiku-5-5";
 const ROUTER_VOTES = Number(process.env.ROUTER_VOTES || 5);
 
-const DATA = process.env.CONTROL_TOWER_DATA_DIR ?? join(ROOT, "data");
-const WORK = process.env.CONTROL_TOWER_WORK_DIR ?? ROOT;
+const DATA = process.env.WAGGLE_DATA_DIR ?? join(ROOT, "data");
+const WORK = process.env.WAGGLE_WORK_DIR ?? ROOT;
 const SESSION_FILE = join(DATA, "session.json");
 const UPLOADS = join(DATA, "uploads");
 const UNDO_MS = 2000; // a new agent can be cancelled for this long before it starts
@@ -46,7 +46,7 @@ telemetry.onChange(() => broadcast({ type: "telemetry" }));
 const router = new Router(ROUTER_MODEL, ROUTER_VOTES);
 const jamie = new Jamie(process.env.JAMIE_API_KEY);
 const clients = new Set<WebSocket>();
-const access = new ControlAccess(process.env.CONTROL_TOWER_UI_ORIGINS?.split(",").map((origin) => origin.trim()).filter(Boolean));
+const access = new ControlAccess(process.env.WAGGLE_UI_ORIGINS?.split(",").map((origin) => origin.trim()).filter(Boolean));
 let session = new AbortController();
 
 let run: Run | null = null;
@@ -495,7 +495,7 @@ async function apply(v: RouteVerdict, opts: HearOptions, signal: AbortSignal): P
     else if (v.incidentAction !== "none") commander.setStatus(v.incidentAction, "commander");
     return;
   }
-  // An answer to work the tower suggested.
+  // An answer to work Waggle suggested.
   if (v.target === "proposal") {
     if (v.intent === "approve") commander.acceptProposal(null);
     else if (v.intent === "stop") commander.dismissProposal(null);
@@ -594,7 +594,7 @@ const http = createServer((req, res) => {
     return access.bootstrap(req, res) ? json(200, { ok: true }) : json(403, { error: "Session bootstrap requires a trusted local request." });
   }
   if (url.pathname.startsWith("/api/") && !access.authenticated(req)) {
-    return json(401, { error: "Open the Control Tower UI to establish a local session." });
+    return json(401, { error: "Open the Waggle UI to establish a local session." });
   }
   if (url.pathname === "/api/uploads" || url.pathname === "/api/preview" || url.pathname.startsWith("/api/agents/")) {
     void workApi(req, res, url, json).catch(fail);
@@ -624,7 +624,7 @@ const http = createServer((req, res) => {
     return detail ? json(200, detail) : json(404, { error: "run not found" });
   }
   res.writeHead(200, { "content-type": "text/plain" });
-  res.end("Control Tower server. Open the web UI at http://localhost:5173\n");
+  res.end("Waggle server. Open the web UI at http://localhost:5173\n");
   } catch (error) { fail(error); }
 });
 
@@ -871,7 +871,7 @@ commander.startWatching();
 
 http.listen(PORT, "127.0.0.1", () => {
   const address = http.address();
-  console.log(`Control Tower server on 127.0.0.1:${typeof address === "object" ? address?.port : PORT}  (agents: ${AGENT_MODEL}, router: ${ROUTER_MODEL} × ${ROUTER_VOTES} votes, production: ${production.label})`);
+  console.log(`Waggle server on 127.0.0.1:${typeof address === "object" ? address?.port : PORT}  (agents: ${AGENT_MODEL}, router: ${ROUTER_MODEL} × ${ROUTER_VOTES} votes, production: ${production.label})`);
   if (!process.env.ANTHROPIC_API_KEY) console.warn("⚠ ANTHROPIC_API_KEY is not set in .env");
 });
 

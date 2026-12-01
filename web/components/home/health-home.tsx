@@ -6,18 +6,18 @@ import { Button } from "@/components/ui/button";
 import { TaskStatusIcon, TaskStatusLabel } from "@/components/tasks/task-status";
 import { useTasks } from "@/hooks/use-tasks";
 import { formatDuration } from "@/lib/spans";
-import { useTower } from "@/lib/store";
+import { useWaggle } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
-// Home: production's health. Calm when all is well, so the moment the tower
+// Home: production's health. Calm when all is well, so the moment Waggle
 // speaks up stands out.
 export function HealthHome() {
-  const watch = useTower((s) => s.watch);
-  const incident = useTower((s) => s.incident);
-  const send = useTower((s) => s.send);
-  const connected = useTower((s) => s.connected);
-  const setShowIncident = useTower((s) => s.setShowIncident);
-  const setFocus = useTower((s) => s.setFocus);
+  const watch = useWaggle((s) => s.watch);
+  const incident = useWaggle((s) => s.incident);
+  const send = useWaggle((s) => s.send);
+  const connected = useWaggle((s) => s.connected);
+  const setShowIncident = useWaggle((s) => s.setShowIncident);
+  const setFocus = useWaggle((s) => s.setFocus);
   const followUps = useTasks().filter((t) => t.followUp);
   const bad = watch?.state === "anomaly";
   const off = watch && !watch.enabled;
@@ -39,11 +39,11 @@ export function HealthHome() {
             <h1 className="text-3xl leading-tight">{!watch ? "Connecting…" : off ? "Not watching" : bad ? "Something’s wrong" : "All good"}</h1>
             <p className="mt-1 text-[15px] text-muted-foreground">
               {off
-                ? "Turn watching back on and the tower will check production every 5 seconds."
+                ? "Turn watching back on and Waggle will check production every 5 seconds."
                 : watch?.error
-                  ? `Can't reach ${watch.source?.label ?? "production"}: ${watch.error}. The tower keeps retrying.`
+                  ? `Can't reach ${watch.source?.label ?? "production"}: ${watch.error}. Waggle keeps retrying.`
                   : bad
-                    ? `${capitalize(watch?.healthLabel ?? "checkout errors")} are above normal. The tower is on it.`
+                    ? `${capitalize(watch?.healthLabel ?? "checkout errors")} are above normal. Waggle is on it.`
                     : `Watching ${watch?.healthLabel ?? "checkout errors"} on ${watch?.source?.label ?? "Shopfront"} every 5 seconds. Waggle will flag it if something breaks.`}
             </p>
           </div>
@@ -118,7 +118,7 @@ export function HealthHome() {
   );
 }
 
-// The last 10 minutes of checkout errors, with the threshold the tower acts on.
+// The last 10 minutes of checkout errors, with the threshold Waggle acts on.
 function HealthChart({ watch }: { watch: WatchView }) {
   const [hover, setHover] = useState<number | null>(null);
   const pts = watch.series;

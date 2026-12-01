@@ -19,12 +19,12 @@ import { IncidentPage } from "@/components/incident/incident-page";
 import { useRoute } from "@/hooks/use-route";
 import { useAutoSelectNewTasks, useTasks } from "@/hooks/use-tasks";
 import { queryClient } from "@/lib/api";
-import { connectTower, useTower } from "@/lib/store";
+import { connectWaggle, useWaggle } from "@/lib/store";
 
 export function App() {
   const route = useRoute();
-  const labs = useTower((s) => s.labs);
-  useEffect(() => connectTower(), []);
+  const labs = useWaggle((s) => s.labs);
+  useEffect(() => connectWaggle(), []);
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -32,8 +32,8 @@ export function App() {
         <div className="flex h-dvh flex-col overflow-hidden bg-background">
           <TopBar />
           <ConnectionNotice />
-          {route.page === "tower" || (route.page === "labs" && !labs) ? (
-            <TowerView />
+          {route.page === "home" || (route.page === "labs" && !labs) ? (
+            <HomeView />
           ) : route.page === "labs" ? (
             <TasksView />
           ) : (
@@ -55,14 +55,14 @@ export function App() {
   );
 }
 
-// The product: production's health, or the incident the tower is working,
+// The product: production's health, or the incident Waggle is working,
 // with one input underneath.
-function TowerView() {
+function HomeView() {
   const tasks = useTasks();
-  const incident = useTower((s) => s.incident);
-  const showIncident = useTower((s) => s.showIncident);
-  const setShowIncident = useTower((s) => s.setShowIncident);
-  const selectTask = useTower((s) => s.selectTask);
+  const incident = useWaggle((s) => s.incident);
+  const showIncident = useWaggle((s) => s.showIncident);
+  const setShowIncident = useWaggle((s) => s.setShowIncident);
+  const selectTask = useWaggle((s) => s.selectTask);
   const incidentTask = tasks.find((t) => t.kind === "incident") ?? null;
   const showing = showIncident && incident && incidentTask;
   useApprovalKeys();
@@ -73,7 +73,7 @@ function TowerView() {
     if (followUps && incident?.status === "resolved") setShowIncident(false);
   }, [followUps]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // A new open incident (usually one the tower declared itself) takes over.
+  // A new open incident (usually one Waggle declared itself) takes over.
   useEffect(() => {
     if (incident && incident.status !== "resolved") setShowIncident(true);
   }, [incident?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -101,14 +101,14 @@ function useApprovalKeys() {
       if (el?.closest("input, textarea, select, [contenteditable], [role='dialog'], [role='menu']")) return;
       const key = e.key.toLowerCase();
       if (key !== "a" && key !== "d") return;
-      const { agents, proposals, send } = useTower.getState();
+      const { agents, proposals, send } = useWaggle.getState();
       const waiting = agents.filter((a) => a.approval).sort((x, y) => x.approval!.at - y.approval!.at)[0];
       if (waiting) {
         e.preventDefault();
         send({ type: "approval", id: waiting.approval!.id, decision: key === "a" ? "approve" : "deny" });
         return;
       }
-      // A fix the tower proposed itself.
+      // A fix Waggle proposed itself.
       const fix = proposals.find((p) => p.action);
       if (!fix) return;
       e.preventDefault();
@@ -122,7 +122,7 @@ function useApprovalKeys() {
 // Labs: tasks on the left, the selected task on the right, one input underneath.
 function TasksView() {
   const tasks = useTasks();
-  const selectedId = useTower((s) => s.selectedTaskId);
+  const selectedId = useWaggle((s) => s.selectedTaskId);
   const selected = tasks.find((t) => t.id === selectedId) ?? null;
   const [dragging, setDragging] = useState(false);
   useAutoSelectNewTasks(tasks);
@@ -141,7 +141,7 @@ function TasksView() {
         onDrop={(e) => {
           e.preventDefault();
           setDragging(false);
-          if (e.dataTransfer.files.length) attachFiles(e.dataTransfer.files, useTower.getState().setDraft);
+          if (e.dataTransfer.files.length) attachFiles(e.dataTransfer.files, useWaggle.getState().setDraft);
         }}
       >
         {dragging && (
@@ -164,12 +164,12 @@ function TasksView() {
 }
 
 function ConnectionNotice() {
-  const status = useTower((s) => s.connectionStatus);
+  const status = useWaggle((s) => s.connectionStatus);
   if (status === "connected") return null;
   return (
     <div role="status" className="flex shrink-0 items-center gap-2 border-b border-border bg-card px-4 py-2 text-xs text-muted-foreground">
       {status === "connecting" ? <Loader2 className="size-3.5 shrink-0 animate-spin" /> : <WifiOff className="size-3.5 shrink-0" />}
-      <span>{status === "connecting" ? "Connecting to Control Tower…" : "Connection lost. Reconnecting automatically; sending is paused and your drafts are kept."}</span>
+      <span>{status === "connecting" ? "Connecting to Waggle…" : "Connection lost. Reconnecting automatically; sending is paused and your drafts are kept."}</span>
     </div>
   );
 }

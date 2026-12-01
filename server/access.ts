@@ -1,7 +1,7 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-const COOKIE = "control_tower_session";
+const COOKIE = "waggle_session";
 
 // This is a local app. Only loopback hosts and explicitly named UI origins may
 // bootstrap a session; cross-site pages cannot read or mint a control cookie.
@@ -30,7 +30,7 @@ export class ControlAccess {
   }
 
   bootstrap(req: IncomingMessage, res: ServerResponse): boolean {
-    if (!this.trusted(req) || req.method !== "POST" || req.headers["x-control-tower"] !== "session") return false;
+    if (!this.trusted(req) || req.method !== "POST" || req.headers["x-waggle"] !== "session") return false;
     res.setHeader("set-cookie", `${COOKIE}=${this.token}; Path=/; HttpOnly; SameSite=Strict`);
     res.setHeader("cache-control", "no-store");
     return true;

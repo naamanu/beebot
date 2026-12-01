@@ -56,7 +56,7 @@ test("a second drill is refused while an incident is open", (t) => {
   assert.throws(() => commander.simulateOutage(), /Resolve or stand down/);
 });
 
-test("standing down resolves without a postmortem and disarms the watchtower", async (t) => {
+test("standing down resolves without a postmortem and disarms the watcher", async (t) => {
   const { commander, spoken } = setup(t);
   commander.declare("False alarm");
   commander.standDown("commander");

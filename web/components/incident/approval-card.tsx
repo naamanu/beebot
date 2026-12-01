@@ -1,13 +1,13 @@
 import { Check, ShieldAlert, X } from "lucide-react";
 import type { Approval } from "../../../server/types.ts";
 import { Button } from "@/components/ui/button";
-import { useTower } from "@/lib/store";
+import { useWaggle } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 // A risky action waiting for a human. Approve or deny here, from the keyboard (A / D), or in the command bar.
 export function ApprovalCard({ approval, compact = false, label }: { approval: Approval; compact?: boolean; label?: string }) {
-  const send = useTower((s) => s.send);
-  const connected = useTower((s) => s.connected);
+  const send = useWaggle((s) => s.send);
+  const connected = useWaggle((s) => s.connected);
   // Compact: one line, so the buttons stay visible in a small live card.
   if (compact) {
     return (
